@@ -1,0 +1,117 @@
+[
+  {
+    "category": "Folders",
+    "file": "02-happy-folder.heic",
+    "title": "Happy folder"
+  },
+  {
+    "category": "Folders",
+    "file": "03-cat-folder.heic",
+    "title": "Cat"
+  },
+  {
+    "category": "Folders",
+    "file": "04-monster.heic",
+    "title": "Monster"
+  },
+  {
+    "category": "Folders",
+    "file": "05-rocket.heic",
+    "title": "Rocket"
+  },
+  {
+    "category": "Folders",
+    "file": "06-pixel.heic",
+    "title": "Pixel"
+  },
+  {
+    "category": "Clean",
+    "file": "07-graphite.heic",
+    "title": "Graphite"
+  },
+  {
+    "category": "Clean",
+    "file": "08-sunset.heic",
+    "title": "Sunset"
+  },
+  {
+    "category": "Clean",
+    "file": "09-mint.heic",
+    "title": "Mint"
+  },
+  {
+    "category": "Clean",
+    "file": "10-launch-grid.heic",
+    "title": "Night grid"
+  },
+  {
+    "category": "Clean",
+    "file": "11-shelf.heic",
+    "title": "Shelf"
+  },
+  {
+    "category": "Snacks",
+    "file": "12-bento.heic",
+    "title": "Bento box"
+  },
+  {
+    "category": "Snacks",
+    "file": "13-popcorn.heic",
+    "title": "Popcorn"
+  },
+  {
+    "category": "Snacks",
+    "file": "14-gumball.heic",
+    "title": "Gumballs"
+  },
+  {
+    "category": "Snacks",
+    "file": "15-fridge.heic",
+    "title": "Fridge"
+  },
+  {
+    "category": "Boxes",
+    "file": "16-toolbox.heic",
+    "title": "Toolbox"
+  },
+  {
+    "category": "Boxes",
+    "file": "17-treasure.heic",
+    "title": "Treasure chest"
+  },
+  {
+    "category": "Boxes",
+    "file": "18-gift.heic",
+    "title": "Gift"
+  },
+  {
+    "category": "Boxes",
+    "file": "19-block-crate.heic",
+    "title": "Crate"
+  },
+  {
+    "category": "Boxes",
+    "file": "20-backpack.heic",
+    "title": "Backpack"
+  },
+  {
+    "category": "Boxes",
+    "file": "21-shopping.heic",
+    "title": "Shopping bag"
+  },
+  {
+    "category": "Arcade",
+    "file": "22-arcade.heic",
+    "title": "Arcade"
+  },
+  {
+    "category": "Arcade",
+    "file": "23-claw.heic",
+    "title": "Claw machine"
+  },
+  {
+    "category": "Arcade",
+    "file": "24-vending.heic",
+    "title": "Vending machine"
+  }
+]

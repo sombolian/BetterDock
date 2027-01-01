@@ -1,0 +1,4 @@
+Helpers/DockKeeper.swift
+Sources/AppleDock/AppleDock.swift
+Sources/AppleDock/AppleDockKeys.swift
+Sources/AppleDock/KeeperProtocol.swift
