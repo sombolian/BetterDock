@@ -176,7 +176,12 @@ import SwiftUI
         static let lag: TimeInterval = 0.7
         var isPlaying = true, heard: [String] = []
         private var old = true, changed = Date.distantPast
-        var answer: Bool { -changed.timeIntervalSinceNow < Self.lag ? old : isPlaying }
+        /// Says the right thing at first, then once more what was before, and then the right thing for good.
+        var wavers = false
+        var answer: Bool {
+            let time = -changed.timeIntervalSinceNow
+            return wavers ? (time > 0.1 && time < 0.9 ? old : isPlaying) : time < Self.lag ? old : isPlaying
+        }
 
         @objc func get(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
             let object = event.paramDescriptor(forKeyword: keyDirectObject)?.coerce(toDescriptorType: DescType(typeAERecord))
@@ -218,9 +223,47 @@ import SwiftUI
             wait(1.5) { precondition(shows() == wanted, "an old answer turned the button back") }
             precondition(player.isPlaying == wanted, "and the player does the same")
         }
+        // What the user saw with Spotify: the announcement is right, and after it comes an old answer, or an old announcement.
+        func announce(_ isPlaying: Bool) {
+            let note = Notification(name: Player.spotify.notification, userInfo: ["Name": "Song", "Player State": isPlaying ? "Playing" : "Paused", "Playback Position": 10])
+            preview.heard(note); music.heard(note)
+        }
+        let music = NowPlaying()
+        for wavers in [true, false] {
+            player.wavers = wavers
+            for wanted in [true, false, true, false] {
+                press()
+                wait(0.12); announce(wanted)
+                wait(0.25) { precondition(shows() == wanted, "an old answer after the right one, wavers: \(wavers)") }
+                announce(!wanted)
+                wait(1.6) { precondition(shows() == wanted, "an old announcement after the right one") }
+                precondition(player.isPlaying == wanted)
+                wait(0.7)
+                precondition(shows() == wanted)
+            }
+        }
+        // The same with the button of the live card, which goes by another way.
+        for wavers in [true, false] {
+            player.wavers = wavers
+            for wanted in [true, false, true, false] {
+                music.send(.toggle)
+                precondition(music.playback?.isPlaying == wanted, "at once")
+                wait(0.12); announce(wanted)
+                wait(0.25) { precondition(music.playback?.isPlaying == wanted, "the live card: an old answer, wavers: \(wavers)") }
+                announce(!wanted)
+                wait(2.3) { precondition(music.playback?.isPlaying == wanted, "the live card: an old announcement") }
+                precondition(player.isPlaying == wanted)
+            }
+        }
+        // Nobody pressed anything, and the last announcement was an old one. It finds out by itself.
+        player.wavers = false
+        announce(true)
+        precondition(shows())
+        wait(1.2)
+        precondition(!shows() && music.playback?.isPlaying == false, "it never stays wrong")
         // Three quick ones: the last one counts, for both.
         press(); wait(0.1); press(); wait(0.1); press()
-        wait(3) { precondition(shows()) }
+        wait(3.5) { precondition(shows()) }
         precondition(player.isPlaying && shows() && !player.heard.contains("toggle"), "\(player.heard)")
         // Somebody pauses in the player itself.
         player.isPlaying = false

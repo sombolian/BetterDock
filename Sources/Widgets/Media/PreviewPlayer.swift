@@ -35,16 +35,17 @@ final class PreviewPlayer: NSObject {
         look(at: player)
     }
 
-    @objc private func heard(_ note: Notification) {
+    @objc func heard(_ note: Notification) {
         guard let player = watched, player.notification == note.name else { return }
         take(Playback(player, info: note.userInfo ?? [:], at: Date())?.isPlaying == true, from: player)
+        if wishes[player] == nil { lookSoon(at: player, PlayerWish.check) }
     }
 
     /// Everything a player says goes through here.
     private func take(_ isPlaying: Bool, from player: Player) {
         if let wish = wishes[player] {
             guard wish.believes(isPlaying) else { return lookSoon(at: player, PlayerWish.pause) }
-            wishes[player] = nil
+            if wish.isOver() { wishes[player] = nil } else { lookSoon(at: player, wish.rest()) }
         }
         update(player) { $0.isPlaying = isPlaying }
     }
@@ -86,7 +87,7 @@ final class PreviewPlayer: NSObject {
             command = now ? .pause : .play
             wishes[player] = PlayerWish(!now)
             update(player) { $0.isPlaying = !now }
-        }
+        } else { wishes[player] = nil }
         #if DEBUG
         if TestSamples.isActive { return }
         #endif

@@ -54,7 +54,7 @@ Eight ways into the Dock and back, shown here a little slower than they are. You
   <img src="docs/images/widgets.png" alt="A Dock with widgets as glass cards: the live card grown into a music player, Now Playing, a clock, four switches and the weather">
 </picture>
 
-Widgets aren’t icons here. They are glass cards in the Dock that show what you need and have buttons of their own. None is there until you add it.
+Widgets aren’t icons here. They are glass cards in the Dock that show what you need and have buttons of their own. The live card is there from the start, the others once you add them.
 
 ### Live, a Dynamic Island for the Dock
 
@@ -167,11 +167,11 @@ Apps you allowed before updating keep their access. On macOS 27.0 to 27.2 the pa
 
 ## Privacy
 
-Your windows, files and events never leave your Mac. The live card sees that an app uses the microphone, but never what you say, and it reads the names of finished downloads only to show them to you. BetterDock collects nothing, and there is no account. Three widgets use the internet, and only after you add them:
+Your windows, files and events never leave your Mac. The live card sees that an app uses the microphone, but never what you say, and it reads the names of finished downloads only to show them to you. BetterDock collects nothing, and there is no account. Only these widgets use the internet:
 
 | Widget | When | What |
 | --- | --- | --- |
-| Weather | While you can see it, at most every 30 minutes | Sends your city’s rounded position to [Open-Meteo](https://open-meteo.com). Searching for a city sends what you type and your language |
+| Weather | Once you add it, while you can see it, at most every 30 minutes | Sends your city’s rounded position to [Open-Meteo](https://open-meteo.com). Searching for a city sends what you type and your language |
 | Now Playing and Live | When a song plays in Spotify, once you allowed Automation | Loads the cover from Spotify’s picture server. Covers in Music come from the app itself |
 
 As with any website, both can see your internet address. BetterDock doesn’t look for updates, so [watch the releases](https://github.com/sombolian/BetterDock/releases) if you want to hear of them.

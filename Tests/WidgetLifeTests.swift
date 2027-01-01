@@ -232,6 +232,19 @@ import SwiftUI
         let preferences = DockPreferences(store: store)
         preferences.widgets = [.timer, .clock]
         precondition(DockPreferences(store: store).widgets == [.timer, .clock], "the order survives a restart")
+        // A new Dock begins with the live card alone. Whoever took it out, or has had a Dock before, keeps what there is.
+        func begun(_ prepare: (UserDefaults) -> Void) -> [DockWidget] {
+            let name = "betterdock.tests.\(UUID().uuidString)", fresh = UserDefaults(suiteName: name)!
+            defer { fresh.removePersistentDomain(forName: name) }
+            prepare(fresh)
+            let new = DockPreferences(store: fresh)
+            new.adoptAppleLayoutIfNew()
+            precondition(DockPreferences(store: fresh).widgets == new.widgets, "also after a restart")
+            return new.widgets
+        }
+        precondition(begun { _ in } == [.live])
+        precondition(begun { $0.set(Data("[]".utf8), forKey: "dock.widgets") }.isEmpty && begun { $0.set(Data("[]".utf8), forKey: "dock.layout") }.isEmpty)
+        precondition(begun { $0.set(Data("[\"clock\"]".utf8), forKey: "dock.widgets") } == [.clock])
         precondition(Set(DockWidget.allCases.map(\.rawValue)) == ["live", "controls", "clock", "calendar", "weather", "battery", "media", "notes", "timer", "activity", "shortcuts"],
                      "saved names must not change")
     }

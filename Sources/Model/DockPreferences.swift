@@ -153,6 +153,8 @@ final class DockPreferences: ObservableObject {
         guard let store, store.data(forKey: "dock.layout") == nil else { return }
         let old = store.data(forKey: "dock.pins").flatMap { try? JSONDecoder().decode([Lossy<DockPin>].self, from: $0) }
         pins = Self.migrated(old: old?.compactMap(\.value) ?? [], apple: AppleLayout.read())
+        // Only for new Docks. Whoever has one already keeps it as it is.
+        if store.data(forKey: "dock.widgets") == nil { widgets = [.live] }
         TileIcons.shared.custom.adopt(oldPins: store.data(forKey: "dock.pins"))
         if store.data(forKey: "dock.iconSize") == nil, let size = AppleLayout.iconSize { iconSize = size }
         if store.data(forKey: "dock.edge") == nil, let side = AppleLayout.edge { edge = side }

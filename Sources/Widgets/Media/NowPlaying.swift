@@ -18,6 +18,7 @@ final class NowPlaying: LiveSource {
     /// The track the artwork belongs to.
     private var artworkTrack: Track?
     private var wish: PlayerWish?
+    private var next: DispatchWorkItem?
 
     // MARK: Listening
 
@@ -47,10 +48,11 @@ final class NowPlaying: LiveSource {
         DistributedNotificationCenter.default().removeObserver(self)
         tokens.forEach { $0.0.removeObserver($0.1) }
         tokens = []
+        next?.cancel()
         show(nil)
     }
 
-    @objc private func heard(_ note: Notification) {
+    @objc func heard(_ note: Notification) {
         guard let player = Player.allCases.first(where: { $0.notification == note.name }) else { return }
         var new = Playback(player, info: note.userInfo ?? [:], at: Date())
         // Stopped is not gone: as long as the player is open, its last song can go on.
@@ -62,18 +64,26 @@ final class NowPlaying: LiveSource {
         if let old = playback, old.player != player, old.isPlaying, new?.isPlaying != true { return }
         take(new)
         // Music's announcement has no position.
-        if new?.position == nil || access != .granted { refresh() }
+        if new?.position == nil || access != .granted { refresh() } else if wish == nil { refreshSoon(PlayerWish.check) }
     }
 
     /// Everything a player says goes through here.
     private func take(_ new: Playback?) {
+        if new?.player != playback?.player { wish = nil }
         guard var new, let wish else { return show(new) }
-        if wish.believes(new.isPlaying) { self.wish = nil } else {
+        if !wish.believes(new.isPlaying) {
             // An old answer. The song may be new all the same.
             new.isPlaying = wish.isPlaying
-            DispatchQueue.main.asyncAfter(deadline: .now() + PlayerWish.pause) { [weak self] in if self?.wish != nil { self?.refresh() } }
-        }
+            refreshSoon(PlayerWish.pause)
+        } else if wish.isOver() { self.wish = nil } else { refreshSoon(wish.rest()) }
         show(new)
+    }
+
+    private func refreshSoon(_ delay: TimeInterval) {
+        next?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.refresh() }
+        next = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     private func show(_ new: Playback?) {
@@ -125,7 +135,7 @@ final class NowPlaying: LiveSource {
             now.isPlaying.toggle()
             wish = PlayerWish(now.isPlaying)
             playback = now
-        }
+        } else { wish = nil }
         #if DEBUG
         if TestSamples.isActive { return }
         #endif
