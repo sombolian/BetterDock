@@ -27,6 +27,9 @@ final class BetterDockApp: BetterApp {
 
     override func makePages() -> [SettingsPage] { DockSettings.pages(controller) }
 
+    /// Nobody wants to lose the Dock along with its settings.
+    override var outlivesItsWindows: Bool { true }
+
     override func launch() {
         controller.openSettings = { [weak self] in self?.showWindow(page: $0) }
         controller.takeover.onReplaced = { [weak self] in self?.openAtLoginOnce() }

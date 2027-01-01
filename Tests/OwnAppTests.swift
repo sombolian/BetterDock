@@ -19,6 +19,38 @@ import AppKit
         override var windowNumber: Int { 4711 }
     }
 
+    /// An app that works without windows, with one that is open.
+    final class Worker: BetterApp {
+        var hasWindow = true, closed = 0, stayed = 0
+        var outlives = true
+        override var info: AppInfo { AppInfo(name: "Worker", tagline: "", howTo: "", needs: []) }
+        override var staysInDock: Bool { hasWindow }
+        override var outlivesItsWindows: Bool { outlives }
+        override func closeOtherWindows() { closed += 1; hasWindow = false }
+        override func stayedBehind() { stayed += 1 }
+    }
+
+    /// Something quits every app that is in the Dock, and the one with its settings open is among them.
+    static func quitting() {
+        let need = PermissionNeed(permission: .accessibility, reason: "")
+        PermissionCenter.shared.simulate([need], [.accessibility: .granted])
+        func quit(_ app: Worker) -> NSApplication.TerminateReply { app.applicationShouldTerminate(.shared) }
+        let app = Worker()
+        precondition(quit(app) == .terminateNow && app.closed == 0, "not before it is launched")
+        app.pretendLaunched()
+        precondition(quit(app) == .terminateCancel && app.closed == 1 && app.stayed == 1, "only the window goes")
+        precondition(quit(app) == .terminateNow && app.closed == 1, "without a window a quit is a quit")
+        let plain = Worker()
+        plain.pretendLaunched()
+        plain.outlives = false
+        precondition(quit(plain) == .terminateNow && plain.closed == 0)
+        // Still being set up: there is nothing to go on with.
+        PermissionCenter.shared.simulate([need], [.accessibility: .missing])
+        let new = Worker()
+        new.pretendLaunched()
+        precondition(quit(new) == .terminateNow && new.closed == 0)
+    }
+
     static func wait(_ time: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(time)) }
 
     static func main() {
@@ -42,6 +74,7 @@ import AppKit
         precondition(OwnWindows.info(away).isMinimized)
 
         precondition(!NewWindow.press(in: getpid()), "no menu of our own is pressed from outside")
+        quitting()
         print("OwnAppTests: pass")
         withExtendedLifetime((delegate, away)) {}
     }
