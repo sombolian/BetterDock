@@ -5,7 +5,8 @@ import Foundation
 final class WidgetOptions: ObservableObject {
     static let shared = WidgetOptions()
 
-    @Published var isDigital: Bool { didSet { store.set(isDigital, forKey: "widget.digital") } }
+    /// A dial instead of digits.
+    @Published var hasHands: Bool { didSet { store.set(hasHands, forKey: "widget.hands") } }
     @Published var hasSecondHand: Bool { didSet { store.set(hasSecondHand, forKey: "widget.secondHand") } }
     /// Time zone identifiers of the world clocks.
     @Published var zones: [String] { didSet { store.set(zones, forKey: "widget.zones") } }
@@ -17,12 +18,16 @@ final class WidgetOptions: ObservableObject {
     @Published var activityFace: ActivityFace { didSet { store.set(activityFace.rawValue, forKey: "widget.activityFace") } }
     /// Names of the shortcuts to show. Empty for all.
     @Published var shortcuts: [String] { didSet { store.set(shortcuts, forKey: "widget.favorites") } }
+    /// The live card grows by itself when something happens.
+    @Published var showsNews: Bool { didSet { store.set(showsNews, forKey: "widget.news") } }
+    /// Always four.
+    @Published var controls: [CardControl] { didSet { store.set(controls.map(\.rawValue), forKey: "widget.controls") } }
 
     let store: UserDefaults
 
     init(store: UserDefaults = .standard) {
         self.store = store
-        isDigital = store.bool(forKey: "widget.digital")
+        hasHands = store.bool(forKey: "widget.hands")
         hasSecondHand = store.bool(forKey: "widget.secondHand")
         // Version 1 had one extra clock.
         zones = store.stringArray(forKey: "widget.zones") ?? store.string(forKey: "widget.zone").map { [$0] } ?? []
@@ -34,6 +39,19 @@ final class WidgetOptions: ObservableObject {
             ?? (store.object(forKey: "widget.timerSound") as? Bool == false ? "" : "Glass")
         activityFace = store.string(forKey: "widget.activityFace").flatMap(ActivityFace.init) ?? .cpu
         shortcuts = store.stringArray(forKey: "widget.favorites") ?? []
+        showsNews = store.object(forKey: "widget.news") as? Bool ?? true
+        let saved = (store.stringArray(forKey: "widget.controls") ?? []).compactMap(CardControl.init)
+        controls = saved.count == 4 && Set(saved).count == 4 ? saved : CardControl.standard
+    }
+}
+
+extension WidgetOptions {
+    /// Puts a control on one of the four keys. The one that is there already trades places.
+    func setControl(_ control: CardControl, at index: Int) {
+        guard controls.indices.contains(index) else { return }
+        var new = controls
+        if let old = new.firstIndex(of: control) { new.swapAt(old, index) } else { new[index] = control }
+        controls = new
     }
 }
 

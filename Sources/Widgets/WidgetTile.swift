@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// A widget in the bar, drawn on Apple's icon grid in whatever square it gets.
+/// A widget's card, drawn in whatever size it gets. `CardSize` knows the right one.
 struct WidgetTile: View {
     var widget: DockWidget
 
     var body: some View {
         switch widget {
+        case .live: LiveTile()
         case .clock: ClockTile()
         case .calendar: CalendarTile()
         case .weather: WeatherTile()
@@ -15,6 +16,7 @@ struct WidgetTile: View {
         case .timer: TimerTile()
         case .activity: ActivityTile()
         case .shortcuts: ShortcutsTile()
+        case .controls: ControlsTile()
         }
     }
 }
@@ -28,6 +30,8 @@ struct WidgetPanel: View {
     var body: some View {
         Group {
             switch widget {
+            // It has no panel. It grows itself.
+            case .live: EmptyView()
             case .clock: ClockPanel()
             case .calendar: CalendarPanel()
             case .weather: WeatherPanel()
@@ -37,6 +41,7 @@ struct WidgetPanel: View {
             case .timer: TimerPanel()
             case .activity: ActivityPanel()
             case .shortcuts: ShortcutsPanel()
+            case .controls: ControlsPanel()
             }
         }
         .environment(\.closePanel, close)

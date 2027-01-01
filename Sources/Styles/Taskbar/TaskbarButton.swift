@@ -44,9 +44,13 @@ final class TaskbarButton: CALayer {
             mark.frame = new.frame.insetBy(dx: new.frame.width / 2 - new.frame.height / 2, dy: 0)
             CATransaction.commit()
         }
-        mark.frame = new.frame
-        mark.cornerRadius = new.radius
-        mark.backgroundColor = new.color.cgColor
+        // Also where the caller wants everything else to change at once.
+        let resizes = CATransaction.disableActions() && mark.opacity == 1 && mark.bounds.size != new.frame.size
+        MarkMotion.run(resizes: resizes) {
+            mark.frame = new.frame
+            mark.cornerRadius = new.radius
+            mark.backgroundColor = new.color.cgColor
+        }
         mark.opacity = 1
     }
 

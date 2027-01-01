@@ -12,7 +12,6 @@ import SwiftUI
         setenv("BETTERDOCK_VISIBLE", "1", 1)
         store.removePersistentDomain(forName: name)
         defer { store.removePersistentDomain(forName: name); try? FileManager.default.removeItem(at: folder) }
-        plates()
         events()
         agenda()
         try note()
@@ -38,19 +37,6 @@ import SwiftUI
         window.contentView?.layoutSubtreeIfNeeded()
         wait(0.05)
         return window
-    }
-
-    static func plates() {
-        for dark in [true, false] { precondition(!IconStyle.isDark(nil, inDarkMode: dark), "Apple's default icons stay light in dark mode") }
-        precondition(IconStyle.isDark("RegularDark", inDarkMode: false) && !IconStyle.isDark("RegularLight", inDarkMode: true))
-        precondition(IconStyle.isDark("ClearAutomatic", inDarkMode: true) && !IconStyle.isDark("ClearAutomatic", inDarkMode: false))
-        for scale in [1.0, 2.0] {
-            for size in stride(from: 24.0, through: 96, by: 1) {
-                let plate = IconGrid.plate(in: size, scale: scale), edge = (size - plate) / 2 * scale
-                precondition(abs(edge - edge.rounded()) < 0.001, "a plate of \(size) at \(scale)x lies between pixels")
-                precondition(abs(plate - size * 824 / 1024) <= 2 / scale, "not Apple's size: \(plate) in \(size)")
-            }
-        }
     }
 
     static func events() {
@@ -231,21 +217,33 @@ import SwiftUI
         precondition(WidgetStrip.moved(.timer, to: 0, in: all) == [.timer, .clock, .weather])
         precondition(WidgetStrip.moved(.timer, to: 99, in: all) == all && WidgetStrip.moved(.clock, to: -1, in: all) == all)
         precondition(WidgetStrip.moved(.notes, to: 0, in: all) == all, "one that is not there can't be moved")
-        precondition(WidgetStrip.slot(count: 9, width: 460) * 9 <= 460 && WidgetStrip.slot(count: 2, width: 460) == 56)
+        for widgets in [[DockWidget.clock], all, DockWidget.allCases] {
+            let row = WidgetStrip.Row(widgets, width: 460)
+            precondition(row.width <= 460 && row.side <= 44 && row.frames.count == widgets.count, "the row fits: \(row.width)")
+            for (index, frame) in row.frames.enumerated() { precondition(row.index(at: (frame.lowerBound + frame.upperBound) / 2) == index) }
+        }
+        // Dragged a little to either side, a card stays put: wide ones don't jump over small ones.
+        let row = WidgetStrip.Row(all, width: 460)
+        for (index, widget) in all.enumerated() {
+            let middle = (row.frames[index].lowerBound + row.frames[index].upperBound) / 2
+            precondition(WidgetStrip.order(moving: widget, to: middle, in: all, width: 460) == all, "\(widget) at its own place")
+        }
+        precondition(WidgetStrip.order(moving: .timer, to: 0, in: all, width: 460) == [.timer, .clock, .weather])
         let preferences = DockPreferences(store: store)
         preferences.widgets = [.timer, .clock]
         precondition(DockPreferences(store: store).widgets == [.timer, .clock], "the order survives a restart")
-        precondition(DockWidget.allCases.map(\.rawValue) == ["clock", "calendar", "weather", "battery", "media", "notes", "timer", "activity", "shortcuts"],
+        precondition(Set(DockWidget.allCases.map(\.rawValue)) == ["live", "controls", "clock", "calendar", "weather", "battery", "media", "notes", "timer", "activity", "shortcuts"],
                      "saved names must not change")
     }
 
     static func menus() {
         let options = WidgetOptions(store: store)
-        options.isDigital = false
+        options.hasHands = true
         func titles(_ widget: DockWidget) -> [String] { WidgetMenu.items(for: widget, options: options).map(\.title) }
-        precondition(titles(.clock) == ["Analog", "Digital", "Second Hand"])
-        options.isDigital = true
-        precondition(titles(.clock) == ["Analog", "Digital"], "a digital clock has no hand")
+        precondition(titles(.clock) == ["Digits", "Dial", "Second Hand"])
+        options.hasHands = false
+        precondition(titles(.clock) == ["Digits", "Dial"], "digits have no hand")
+        precondition(titles(.controls) == ["Dark Mode", "Mute", "Keep Awake", "Show Desktop"])
         let item = WidgetMenu.items(for: .weather, options: options)[1] as! ActionItem
         options.usesFahrenheit = false
         _ = item.target?.perform(item.action)

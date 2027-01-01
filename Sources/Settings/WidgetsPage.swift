@@ -18,7 +18,7 @@ struct WidgetsPage: View {
                 WidgetOptionsGroup(widget: selected) { toggle(selected) }.id(selected)
                 Text("All widgets").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 16).padding(.bottom, -11)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
                 ForEach(DockWidget.allCases) { widget in
                     WidgetCard(widget: widget, isOn: preferences.widgets.contains(widget)) { toggle(widget) }
                 }
@@ -44,12 +44,12 @@ private struct WidgetCard: View {
     var body: some View {
         Button(action: toggle) {
             VStack(spacing: 3) {
-                WidgetTile(widget: widget).frame(width: 64, height: 64).allowsHitTesting(false).accessibilityHidden(true)
-                Text(widget.title).font(.system(size: 13, weight: .medium)).padding(.top, 3)
-                Text(widget.summary).font(.system(size: 11)).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
+                let size = CardSize.size(widget, .wide, side: 50)
+                WidgetTile(widget: widget).frame(width: size.width, height: size.height).allowsHitTesting(false).accessibilityHidden(true)
+                Text(widget.title).font(.system(size: 13, weight: .medium)).padding(.top, 8)
+                Text(widget.summary).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
-            .padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 138)
+            .padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 126)
             .overlay(alignment: .topTrailing) {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "plus.circle")
                     .font(.system(size: 16)).symbolRenderingMode(isOn ? .palette : .monochrome)

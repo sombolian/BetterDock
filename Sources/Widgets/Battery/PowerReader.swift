@@ -24,6 +24,15 @@ struct PowerState: Equatable {
         return minutes.map { "\(Self.span($0)) left" } ?? "Working out the time left"
     }
 
+    /// The same in two or three words, for the card.
+    var brief: String {
+        guard let percent else { return Self.noBattery }
+        if isPluggedIn, percent >= 100 { return "Charged" }
+        if isCharging { return minutes.map { "\(Self.span($0)) to full" } ?? "Charging" }
+        if isPluggedIn { return "Plugged in" }
+        return minutes.map { "\(Self.span($0)) left" } ?? "On battery"
+    }
+
     static func span(_ minutes: Int) -> String {
         minutes < 60 ? "\(minutes) min" : minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
     }

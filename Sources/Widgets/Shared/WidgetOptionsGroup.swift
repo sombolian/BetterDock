@@ -9,6 +9,10 @@ struct WidgetOptionsGroup: View {
     var body: some View {
         SettingsGroup(widget.title, footer: footer) {
             switch widget {
+            case .live:
+                ToggleRow("Grow when something happens", $options.showsNews, detail: "A new song, the charger, headphones")
+                SettingsDivider()
+                MediaOptions()
             case .clock: ClockOptions(options: options)
             case .calendar: CalendarOptions()
             case .weather: WeatherOptions(options: options)
@@ -21,6 +25,12 @@ struct WidgetOptionsGroup: View {
                 ChoiceRow("Shows", $options.activityFace, [(.cpu, "CPU"), (.memory, "Memory")])
                 SettingsDivider()
             case .shortcuts: ShortcutsOptions(options: options)
+            case .controls:
+                ForEach(0..<4, id: \.self) { index in
+                    ChoiceRow(["First key", "Second key", "Third key", "Fourth key"][index],
+                              Binding(get: { options.controls[index] }, set: { options.setControl($0, at: index) }), CardControl.allCases.map { ($0, $0.title) })
+                    SettingsDivider()
+                }
             case .battery, .notes: EmptyView()
             }
             ActionRow("Take it out of the Dock", button: "Remove", action: remove)
@@ -41,9 +51,9 @@ private struct ClockOptions: View {
     @ObservedObject var options: WidgetOptions
 
     var body: some View {
-        ChoiceRow("Face", $options.isDigital, [(false, "Analog"), (true, "Digital")])
+        ChoiceRow("Shows", $options.hasHands, [(false, "Digits"), (true, "Dial")])
         SettingsDivider()
-        if !options.isDigital {
+        if options.hasHands {
             ToggleRow("Second hand", $options.hasSecondHand)
             SettingsDivider()
         }

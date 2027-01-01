@@ -17,7 +17,12 @@ struct TaskbarPlan {
 
     init(tiles: [(id: DockTile.ID, kind: DockTile.Kind)], screen: CGRect, area: CGRect, taskbar: Taskbar, options: BarLayout.Options) {
         metrics = taskbar.metrics(options.iconSize)
-        let metrics = metrics, scale = options.iconSize / taskbar.icon
+        let scale = options.iconSize / taskbar.icon
+        metrics.ownCard = (metrics.thickness - 8 * scale).rounded()
+        metrics.cardForm = .narrow
+        let metrics = metrics
+        // Windows' bar has no lines in it.
+        let tiles = tiles.filter { $0.id != DockTiles.widgetsEnd }
         bar = CGRect(x: area.minX, y: screen.minY, width: area.width, height: metrics.thickness)
         let bar = bar
         func width(_ part: Taskbar.Part, compact: Bool = false) -> CGFloat {
@@ -88,12 +93,10 @@ struct TaskbarPlan {
         x += lead
         let side = metrics.icon
         func add(_ tile: (id: DockTile.ID, kind: DockTile.Kind), _ place: CGRect) {
-            // Widgets are read, not only recognised: they get what the bar has.
-            let isWidget = if case .widget = tile.kind { true } else { false }
-            let side = isWidget ? max(side, min(metrics.thickness - 8 * scale, side * 1.3)) : side
-            let left = isTitled(tile) ? place.minX + taskbar.titleInset * scale : place.midX - side / 2
+            let body = metrics.body(of: tile.kind)
+            let left = isTitled(tile) ? place.minX + taskbar.titleInset * scale : place.midX - body.width / 2
             slots.append(.init(id: tile.id, kind: tile.kind, frame: place, icon: CGRect(
-                x: Self.crisp(left), y: Self.crisp(place.midY - side / 2), width: side, height: side)))
+                x: Self.crisp(left), y: Self.crisp(place.midY - body.height / 2), width: body.width, height: body.height)))
         }
         for tile in apps[..<visible] {
             let width = size(tile)

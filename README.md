@@ -6,13 +6,13 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dock-dark.png">
-  <img src="docs/images/dock.png" alt="A Dock with three widgets and the previews of three browser windows above one icon">
+  <img src="docs/images/dock.png" alt="A Dock with a live card, four switches and the previews of three browser windows above one icon">
 </picture>
 
 BetterDock starts with the apps, folders and size from your own Dock, and takes its place while it runs. Quit it and Apple’s Dock is back as it was.
 
 - **One icon for all copies of an app.** Apple’s Dock shows an icon for each. BetterDock puts them together.
-- **Window previews.** Point at an app to see its windows, also minimized ones and those on other Spaces. Move along the Dock and the previews come with you, as in Windows.
+- **Window previews.** Point at an app to see its windows, also minimized ones and those on other Spaces. Move along the Dock and the previews come with you, as in Windows. Spotify and Music have play and skip buttons under theirs.
 - **Windows go where they belong.** Minimize a window and it flies into its app’s icon. Its yellow button does the same.
 - **Clicks never wait.** Click again in the middle of an animation and the window turns round.
 - **Files find their way.** Hold a file over a folder and it opens, hold it over an app and its window comes forward.
@@ -45,14 +45,39 @@ The two Windows looks work like the taskbar you know. There is a Start menu with
 
 Eight ways into the Dock and back, shown here a little slower than they are. You set the speed. With Reduce Motion on, windows only fade.
 
-## Widgets
+## Widgets and a live card
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/widgets-dark.png">
-  <img src="docs/images/widgets.png" alt="Nine widgets in the Dock, with the calendar, the weather and the music player opened">
+  <img src="docs/images/widgets.png" alt="A Dock with widgets as glass cards: the live card grown into a music player, Now Playing, a clock, four switches and the weather">
 </picture>
 
-Clock, Calendar, Weather, Battery, Now Playing, Note, Timer, Activity and Shortcuts. Each is a tile in the Dock, and a click opens more. None is there until you add it.
+Widgets aren’t icons here. They are glass cards in the Dock that show what you need and have buttons of their own.
+
+### Live, a Dynamic Island for the Dock
+
+<p align="center">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/widgets.png">
+  <img src="docs/images/live.gif" width="640" alt="A song starts and the live card grows out of the Dock. Pointing at it opens a stack with the player, a timer and the day, then everything slips back into the Dock">
+</picture>
+</p>
+
+A small dark card that shows the time, your song or your timer, and two things at once if there are two. When something happens, such as a new song, the charger or your headphones, it grows out of the Dock for a moment. Point at it for a stack with everything that’s going on and all the controls. A paused song stays there until you quit the player. Your icons never move.
+
+### And the others
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/widgets-more-dark.png">
+  <img src="docs/images/widgets-more.png" alt="More widgets: this week, the battery, a timer, the processor, a note and four shortcuts">
+</picture>
+
+- **Now Playing:** pause and skip in Music or Spotify, right in the Dock. Scroll on it for the volume.
+- **Controls:** four keys of your choice, such as Dark Mode, Mute, Keep Awake or Show Desktop.
+- **Shortcuts:** four of your shortcuts, one click each.
+- **Clock, Calendar, Weather, Battery, Timer, Activity and Note.** A click on a card opens more.
+
+If the Dock gets too long for the screen, the cards become shorter before the icons become smaller. None is there until you add it.
 
 ## Folders and all your apps
 
@@ -121,12 +146,12 @@ Apps you allowed before updating keep their access. On macOS 27.0 to 27.2 the pa
 
 ## Privacy
 
-Your windows, files and events never leave your Mac. BetterDock collects nothing, and there is no account. Two widgets use the internet, and only after you add them:
+Your windows, files and events never leave your Mac. BetterDock collects nothing, and there is no account. Three widgets use the internet, and only after you add them:
 
 | Widget | When | What |
 | --- | --- | --- |
 | Weather | While you can see it, at most every 30 minutes | Sends your city’s rounded position to [Open-Meteo](https://open-meteo.com). Searching for a city sends what you type and your language |
-| Now Playing | When a song plays in Spotify, once you allowed Automation | Loads the cover from Spotify’s picture server. Covers in Music come from the app itself |
+| Now Playing and Live | When a song plays in Spotify, once you allowed Automation | Loads the cover from Spotify’s picture server. Covers in Music come from the app itself |
 
 As with any website, both can see your internet address. BetterDock doesn’t look for updates, so [watch the releases](https://github.com/sombolian/BetterDock/releases) if you want to hear of them.
 

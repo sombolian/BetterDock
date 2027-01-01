@@ -7,6 +7,7 @@ protocol BarActions: AnyObject {
     func press(_ tile: DockTile)
     func click(_ tile: DockTile, in bar: BarView, flags: NSEvent.ModifierFlags)
     func newInstance(_ tile: DockTile)
+    func scroll(_ event: NSEvent, on tile: DockTile, in bar: BarView)
     func showMenu(for tile: DockTile?, in bar: BarView, event: NSEvent?)
     /// nil when the pointer is on no tile.
     func pointer(on tile: DockTile?, in bar: BarView)
@@ -21,6 +22,10 @@ protocol BarActions: AnyObject {
     func canRemove(_ tile: DockTile) -> Bool
     /// Adds a space or line, or moves the one that is there.
     func place(_ divider: DockPin, before pin: String?, behind: Bool)
+}
+
+extension BarActions {
+    func scroll(_ event: NSEvent, on tile: DockTile, in bar: BarView) {}
 }
 
 /// Draws the tiles and turns the mouse into actions.
@@ -59,6 +64,8 @@ final class BarView: NSView {
     private var pressed: DockTile.ID? { didSet { if pressed != oldValue { showPress(oldValue) } } }
     private var dropTarget: DockTile.ID? { didSet { if dropTarget != oldValue { updatePlate() } } }
     private var down: (tile: DockTile, event: NSEvent)?
+    /// The button on a card that the mouse went down on. It gets the click, not the card.
+    private var cardButton: (id: DockTile.ID, action: CardAction)?
     private var drag: TileDrag?
     /// Index of the empty slot that shows where a dropped file will go.
     private var gap: Int?
@@ -253,15 +260,20 @@ final class BarView: NSView {
     }
 
     private func place(_ widget: DockWidget, _ tile: DockTile, at frame: CGRect, animated: Bool) {
+        let look = CardLook(form: layout?.metrics.cardForm ?? .wide, isFlat: taskbar != nil, isClear: preferences?.material == .clear && hasMaterial)
         let host = widgets[tile.id] ?? {
-            let host = WidgetHost(widget)
+            let host = WidgetHost(widget, look: look)
             widgetHost.addSubview(host)
             widgets[tile.id] = host
             return host
         }()
+        host.wear(look)
         host.move(to: frame, animated: animated)
         host.isHidden = drag?.tile.id == tile.id
     }
+
+    /// Hides a card while something else stands for it.
+    func setGhost(_ id: DockTile.ID, _ on: Bool) { widgets[id]?.isGhost = on }
 
     private func local(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: -origin.x, dy: -origin.y) }
     private func onScreen(_ event: NSEvent) -> CGPoint {
@@ -291,11 +303,14 @@ final class BarView: NSView {
             return
         }
         let slot = drag == nil && gap == nil ? layout.slot(highlighted) : nil
+        // A card lights up itself. A plate behind it would not be seen.
+        let isCard = slot.map { widgets[$0.id] != nil } ?? false
+        for (id, card) in widgets { card.isLit = isCard && id == slot?.id && preferences?.hover != HoverStyle.none }
         let strong = slot != nil && (dropTarget == slot?.id || pressed == slot?.id)
         // Something dragged over a tile needs an answer, whatever the hover style.
         let style = dropTarget != nil ? .plate : preferences?.hover ?? .plate
         lift(style == .lift ? slot?.id : nil)
-        let isShown = slot != nil && (style == .plate || style == .glow)
+        let isShown = slot != nil && !isCard && (style == .plate || style == .glow)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if let slot, isShown {
@@ -399,6 +414,8 @@ final class BarView: NSView {
         if taskbar?.pointerMoved(to: point) == true { updatePlate() }
         let slot = layout?.slot(at: point)
         setHovered(tile(slot?.id)?.isInteractive == true ? slot?.id : nil)
+        let action = cardAction(at: point)
+        for (id, card) in widgets { card.hover(id == slot?.id ? action : nil) }
         announceHover()
     }
 
@@ -433,6 +450,7 @@ final class BarView: NSView {
         guard drag == nil else { return }
         if taskbar?.pointerMoved(to: nil) == true { updatePlate() }
         setHovered(nil)
+        widgets.values.forEach { $0.hover(nil) }
         announceHover()
     }
 
@@ -441,6 +459,11 @@ final class BarView: NSView {
         if taskbar?.press(at: onScreen(event)) == true { return }
         guard let tile = tile(layout?.slot(at: onScreen(event))?.id) else { return }
         down = (tile, event)
+        if let action = cardAction(at: onScreen(event)) {
+            cardButton = (tile.id, action)
+            widgets[tile.id]?.press(action)
+            return
+        }
         if tile.isInteractive { pressed = tile.id }
         actions?.press(tile)
     }
@@ -452,7 +475,10 @@ final class BarView: NSView {
         guard let down else { return }
         let start = down.event.locationInWindow
         if hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > 5, canDrag(down.tile) {
+            releaseCardButton()
             begin(down.tile, at: point)
+        } else if let cardButton {
+            widgets[cardButton.id]?.press(cardAction(at: point) == cardButton.action ? cardButton.action : nil)
         } else {
             pressed = layout?.slot(at: point)?.id == down.tile.id && down.tile.isInteractive ? down.tile.id : nil
         }
@@ -460,6 +486,16 @@ final class BarView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         if taskbar?.release() == true { return }
+        if let cardButton {
+            let tile = tile(cardButton.id)
+            releaseCardButton()
+            down = nil
+            // Every click counts, as on the buttons of a player.
+            if let tile, cardAction(at: onScreen(event)) == cardButton.action, !cardButton.action.perform() {
+                actions?.click(tile, in: self, flags: event.modifierFlags)
+            }
+            return
+        }
         let tile = pressed.flatMap(tile)
         pressed = nil
         down = nil
@@ -470,10 +506,27 @@ final class BarView: NSView {
         if let tile, counts { actions?.click(tile, in: self, flags: event.modifierFlags) }
     }
 
+    private func releaseCardButton() {
+        cardButton.map { widgets[$0.id]?.press(nil) }
+        cardButton = nil
+    }
+
+    /// The button under a point on screen, if a card is there and has one.
+    private func cardAction(at point: CGPoint) -> CardAction? {
+        guard let slot = layout?.slot(at: point), let card = widgets[slot.id] else { return nil }
+        return card.button(at: CGPoint(x: point.x - slot.icon.minX, y: point.y - slot.icon.minY))
+    }
+
     override func rightMouseDown(with event: NSEvent) {
         if taskbar?.menu(at: onScreen(event)) == true { return }
         let tile = tile(layout?.slot(at: onScreen(event))?.id)
         actions?.showMenu(for: tile?.isInteractive == true || tile?.isDivider == true ? tile : nil, in: self, event: event)
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        guard let tile = tile(layout?.slot(at: onScreen(event))?.id), tile.isWidget else { return super.scrollWheel(with: event) }
+        // Without the run-out after the fingers have left.
+        if event.momentumPhase.isEmpty { actions?.scroll(event, on: tile, in: self) }
     }
 
     override func otherMouseUp(with event: NSEvent) {
@@ -651,7 +704,8 @@ final class BarView: NSView {
         let room = DockTiles.room(forApps: areApps, in: tiles.filter { $0.id != Self.gapID })
         let index = layout.insertion(at: point, ignoring: Self.gapID)
         // Documents have no place among the apps. One that can't open them says no.
-        if !areApps, index < room.lowerBound { return leaveDrop() }
+        // Over the widgets there is none either, but behind them there is.
+        if !areApps, index < min(room.lowerBound, tiles.firstIndex(where: \.isWidget) ?? .max) { return leaveDrop() }
         setGap(min(room.upperBound, max(room.lowerBound, index)))
         return keeping
     }
@@ -713,6 +767,18 @@ final class BarView: NSView {
             element.press = { [weak self] in self.map { $0.actions?.click(tile, in: $0, flags: []) } }
             element.menu = { [weak self] in self.map { $0.actions?.showMenu(for: tile, in: $0, event: nil) } }
             return element
+        }
+        for tile in tiles {
+            guard let card = widgets[tile.id], let place = layout?.slot(tile.id)?.icon else { continue }
+            tileElements += card.buttons.map { button in
+                let element = TileElement()
+                element.setAccessibilityParent(self)
+                element.setAccessibilityRole(.button)
+                element.setAccessibilityLabel(button.action.name)
+                element.setAccessibilityFrame(CGRect(x: place.minX + button.frame.minX, y: place.maxY - button.frame.maxY, width: button.frame.width, height: button.frame.height))
+                element.press = { [weak self] in if !button.action.perform() { self.map { $0.actions?.click(tile, in: $0, flags: []) } } }
+                return element
+            }
         }
         tileElements += (taskbar?.accessibleParts ?? []).map { item in
             let element = TileElement()

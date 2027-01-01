@@ -2,17 +2,25 @@ import SwiftUI
 
 struct BatteryTile: View {
     @ObservedObject private var monitor = BatteryMonitor.shared
+    @Environment(\.cardLook) private var look
 
     var body: some View {
-        PaperPlate { side in
-            if let percent = monitor.state.percent {
+        let state = monitor.state, percent = state.percent.map { "\($0)" }
+        CardPlate { _, side in
+            if look.form == .tall {
                 ZStack {
-                    BatteryRing(state: monitor.state, width: side * 0.09)
-                    Text("\(percent)").font(.system(size: side * (percent == 100 ? 0.26 : 0.33), weight: .semibold, design: .rounded)).monospacedDigit()
+                    BatteryRing(state: state, width: side * 0.075)
+                    Text(percent ?? "–").font(.system(size: side * (state.percent == 100 ? 0.25 : 0.3), weight: .semibold)).monospacedDigit()
                 }
-                .frame(width: side * 0.78, height: side * 0.78)
+                .frame(width: side * 0.74, height: side * 0.74)
             } else {
-                Image(systemName: "powerplug.fill").font(.system(size: side * 0.42)).foregroundStyle(.secondary)
+                HStack(spacing: side * (look.form == .wide ? 0.17 : 0.11)) {
+                    BatteryRing(state: state, width: side * 0.075).frame(width: side * 0.6, height: side * 0.6)
+                        .overlay { Image(systemName: "laptopcomputer").font(.system(size: side * 0.19, weight: .medium)).foregroundStyle(.secondary) }
+                    CardWords(title: percent.map { $0 + "%" } ?? "–", detail: look.form == .wide ? state.brief : nil, side: side, size: 0.27).fixedSize(horizontal: look.form != .wide, vertical: false)
+                }
+                .padding(.horizontal, side * (look.form == .wide ? 0.19 : 0.1))
+                .frame(maxWidth: .infinity, alignment: look.form == .wide ? .leading : .center)
             }
         }
         .watches(monitor)

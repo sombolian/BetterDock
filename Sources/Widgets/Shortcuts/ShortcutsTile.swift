@@ -1,12 +1,40 @@
-import AppKit
 import SwiftUI
 
-/// The Shortcuts app's own icon. There is nothing to report, so nothing is invented.
+/// Four shortcuts that run with one click.
 struct ShortcutsTile: View {
-    private static let icon = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.shortcuts")
-        .map { NSWorkspace.shared.icon(forFile: $0.path) }
+    @ObservedObject private var library = ShortcutsLibrary.shared
+    @ObservedObject private var options = WidgetOptions.shared
+    @Environment(\.cardLook) private var look
 
     var body: some View {
-        Image(nsImage: Self.icon ?? NSImage()).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+        let names = library.onCard
+        CardPlate { size, side in
+            if names.isEmpty {
+                Text(library.names == nil ? "Shortcuts" : "No shortcuts yet").font(.system(size: side * 0.18, weight: .medium)).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).minimumScaleFactor(0.7).padding(side * 0.1)
+            } else {
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(zip(CardButton.all(.shortcuts, look.form, in: size), names)), id: \.1) { button, name in
+                        CardKey(button: button, isKey: true, isOn: library.running.contains(name)) {
+                            HStack(spacing: side * 0.04) {
+                                if library.failed.contains(name) { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Paint.orange) }
+                                Text(name).lineLimit(1)
+                            }
+                            .font(.system(size: side * (look.form == .tall ? 0.135 : 0.155), weight: .medium)).padding(.horizontal, side * 0.07)
+                        }
+                    }
+                }
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
+            }
+        }
+        .onAppear { if library.names == nil { library.load() } }
+    }
+}
+
+extension ShortcutsLibrary {
+    /// The chosen ones that still exist, or simply the first.
+    var onCard: [String] {
+        let names = names ?? [], chosen = WidgetOptions.shared.shortcuts.filter(names.contains)
+        return Array((chosen.isEmpty ? names : chosen).prefix(4))
     }
 }

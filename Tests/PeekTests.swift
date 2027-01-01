@@ -25,6 +25,52 @@ import AppKit
     static func wait(_ time: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(time)) }
     static var shown: String? { peek.target?.key }
 
+    /// A player's buttons lie under the cards, and a click on one leaves the preview open.
+    static func transport() {
+        let anchor = icon(3).anchor
+        for (edge, windows) in [(PeekEdge.bottom, 1), (.bottom, 3), (.left, 2), (.right, 1)] {
+            func layout(_ has: Bool) -> PeekLayout {
+                PeekLayout(windows: Array(repeating: CGSize(width: 1200, height: 800), count: windows), titleWidths: Array(repeating: 90, count: windows), anchor: anchor, edge: edge,
+                           area: screen.frame, previewHeight: 132, showsPictures: true, hasTransport: has)
+            }
+            let plain = layout(false), player = layout(true), size = CGRect(origin: .zero, size: player.slab.size)
+            precondition(plain.keys.isEmpty && player.keys.count == 3 && player.cells == plain.cells, "everything else stays as it is")
+            precondition(player.slab.width == plain.slab.width && player.slab.height > plain.slab.height + 20 && player.slab.height < plain.slab.height + 40)
+            if edge == .bottom { precondition(player.slab.minY == plain.slab.minY, "it grows away from the bar") }
+            for (index, key) in player.keys.enumerated() {
+                precondition(size.contains(key) && !player.cells.contains { $0.frame.intersects(key) }, "\(edge): under the cards")
+                let middle = CGPoint(x: player.slab.minX + key.midX, y: player.slab.maxY - key.midY)
+                precondition(player.key(at: middle) == index && player.cell(at: middle, scroll: 0) == nil)
+            }
+        }
+        let list = PeekLayout(windows: [CGSize(width: 9, height: 9)], titleWidths: [90], anchor: anchor, edge: .bottom, area: screen.frame, previewHeight: 132, showsPictures: false, hasTransport: true)
+        precondition(list.keys.isEmpty, "a list of names has no place for them")
+
+        let player = PreviewPlayer()
+        precondition(player.transport(for: "com.apple.finder") == nil && player.transport(for: "com.google.Chrome") == nil, "only the two that can be controlled")
+        precondition(player.transport(for: "com.spotify.client") != nil && player.transport(for: "com.apple.Music") != nil)
+
+        var pressed: [PeekTransport.Key] = [], isPlaying = false
+        peek.transportOf = { $0.key == "app3" ? PeekTransport(isPlaying: isPlaying) { pressed.append($0) } : nil }
+        move(to: 3); wait(peek.settings.delay + 0.2)
+        guard let layout = peek.state.layout else { preconditionFailure("no preview") }
+        if !layout.keys.isEmpty {
+            for key in layout.keys {
+                point = CGPoint(x: layout.slab.minX + key.midX, y: layout.slab.maxY - key.midY)
+                peek.clicked(at: point); peek.clicked(at: point)
+            }
+            precondition(pressed == [.previous, .previous, .toggle, .toggle, .next, .next] && shown == "app3", "every click counts and the preview stays: \(pressed)")
+            isPlaying = true
+            peek.transportChanged(); wait(0.05)
+            precondition(peek.state.layout?.keys == layout.keys && shown == "app3")
+        }
+        leave(); wait(1.2)
+        move(to: 2); wait(peek.settings.delay + 0.2)
+        precondition(shown == "app2" && peek.state.layout?.keys.isEmpty == true, "other apps have none")
+        leave(); wait(1.2)
+        peek.transportOf = { _ in nil }
+    }
+
     static func main() {
         NSApplication.shared.setActivationPolicy(.prohibited)
         peek.pointer = { point }
@@ -69,6 +115,7 @@ import AppKit
         precondition(shown == nil, "leaving the bar closes it, and nothing opens afterwards")
 
         highlight()
+        transport()
         print("PeekTests: pass")
     }
 

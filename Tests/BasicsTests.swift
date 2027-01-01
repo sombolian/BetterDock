@@ -171,13 +171,13 @@ import AppKit
     static func bar() {
         let pins = [AppleLayout.finder, pin("a", .app), pin("b", .app), pin("papers", .folder), pin("music", .folder)]
         let tiles = DockTiles.build(pins: pins, widgets: [.clock], running: [RunningApp(pid: 5, bundleID: "z", url: nil, name: "z")])
-        precondition(tiles.map(\.name) == ["Finder", "a", "b", "z", "", "Clock", "papers", "music", "Trash"])
+        precondition(tiles.map(\.name) == ["Finder", "a", "b", "z", "", "Clock", "", "papers", "music", "Trash"])
         func next(_ id: String, at index: Int) -> String? {
             let tile = tiles.first { $0.name == id }!
             return DockTiles.next(of: tile, at: index, in: tiles.filter { $0.id != tile.id })?.name
         }
         precondition(next("music", at: 4) == "papers", "in front of the widgets is in front of the first folder, not at the end")
-        precondition(next("papers", at: 7) == nil, "last, before the Trash")
+        precondition(next("papers", at: 8) == nil, "last, before the Trash")
         precondition(next("b", at: 1) == "a" && next("z", at: 1) == "a" && next("a", at: 3) == nil)
         precondition(next("Clock", at: 5) == nil)
         precondition(DockTiles.folder(of: "/tmp/music/song.mp3", in: tiles)?.name == "music")

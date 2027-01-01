@@ -6,6 +6,12 @@ extension DockController: BarActions {
     // MARK: Pointer
 
     func pointer(on tile: DockTile?, in bar: BarView) {
+        if tile?.kind == .widget(.live), !popover.isVisible {
+            label.hide()
+            peek.pointerLeft()
+            return live.pointerEntered(bar)
+        }
+        live.pointerLeft()
         guard let tile, !popover.isVisible || popover.owner != tile.id else {
             label.hide()
             return peek.pointerLeft()
@@ -16,7 +22,8 @@ extension DockController: BarActions {
             return peek.pointerEntered(target)
         }
         peek.pointerLeft()
-        guard preferences.showsNames, let frame = bar.anchor(of: tile.id) else { return label.hide() }
+        // A card says itself what it is.
+        guard preferences.showsNames, !tile.isWidget, let frame = bar.anchor(of: tile.id) else { return label.hide() }
         named = (tile.id, bar)
         label.show(tile.name, above: frame, edge: edge, on: screen(of: bar), appearance: bar.appearance)
     }
@@ -26,6 +33,25 @@ extension DockController: BarActions {
         guard label.isVisible, let (id, bar) = named else { return }
         guard let tile = tiles.first(where: { $0.id == id }), let frame = bar.anchor(of: id) else { return label.hide() }
         label.show(tile.name, above: frame, edge: edge, on: screen(of: bar), appearance: bar.appearance)
+    }
+
+    /// Turns the live card to what else goes on, and the volume over the music.
+    func scroll(_ event: NSEvent, on tile: DockTile, in bar: BarView) {
+        let amount = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 8
+        switch tile.kind {
+        case .widget(.live): live.scroll(amount)
+        case .widget(.media):
+            let volume = VolumeMonitor.shared
+            guard let level = volume.state.level, let frame = bar.anchor(of: tile.id) else { return }
+            let new = min(1, max(0, level + Float(amount) * (event.isDirectionInvertedFromDevice ? -1 : 1) / 250))
+            volume.set(new)
+            label.show("Volume \(Int((new * 100).rounded()))%", above: frame, edge: edge, on: screen(of: bar), appearance: bar.appearance)
+            volumeLabel?.cancel()
+            let hide = DispatchWorkItem { [weak self] in self?.label.hide() }
+            volumeLabel = hide
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9, execute: hide)
+        default: break
+        }
     }
 
     // MARK: Clicks
@@ -58,6 +84,7 @@ extension DockController: BarActions {
         peek.dismiss()
         if wasOpen { return }
         switch tile.kind {
+        case .widget(.live): live.click(bar)
         case .widget(let widget): open(widget, tile: tile, in: bar)
         case .trash: NSWorkspace.shared.open(Self.trash)
         case .launcher: openFolder(tile, in: bar)
@@ -272,6 +299,7 @@ extension DockController: BarActions {
         label.hide()
         peek.dismiss()
         popover.close()
+        live.close()
         let tile = tiles.first { $0.id == tile?.id }
         guard let tile, tile.kind == .app, !tile.isMissing else { return present(menu(for: tile), for: tile, in: bar) }
         menuTile = (tile.id, bar)

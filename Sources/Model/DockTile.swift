@@ -35,6 +35,7 @@ struct DockTile: Identifiable, Equatable {
     var isInteractive: Bool { kind != .spacer && kind != .separator && kind != .line }
     /// Belongs to the group before the separator.
     var isAppSide: Bool { kind == .app || isDivider && pin?.isBehind != true }
+    var isWidget: Bool { if case .widget = kind { true } else { false } }
     /// A space or line the user can move and remove.
     var isDivider: Bool { kind == .spacer || kind == .line }
     /// Names the app or item for custom icons. Survives restarts and updates.
@@ -51,8 +52,10 @@ struct RunningApp: Equatable {
 
 enum DockTiles {
     static let trashID = "trash"
+    /// The line behind the widgets. They are neither apps nor folders.
+    static let widgetsEnd = "separator:widgets"
 
-    /// Pinned apps, then running ones, a separator, then widgets, folders and Trash.
+    /// Pinned apps, then running ones, a separator, then widgets, another separator, folders and Trash.
     /// `running` is in launch order, `recent` holds pids most recently used first.
     static func build(pins: [DockPin], widgets: [DockWidget], running: [RunningApp], recent: [pid_t] = [],
                       front: pid_t? = nil, badges: [String: String] = [:], recentApps: [DockPin] = []) -> [DockTile] {
@@ -86,6 +89,7 @@ enum DockTiles {
         for widget in widgets {
             tiles.append(DockTile(id: "widget:" + widget.rawValue, kind: .widget(widget), name: widget.title))
         }
+        if !widgets.isEmpty { tiles.append(DockTile(id: widgetsEnd, kind: .separator, name: "")) }
         for pin in pins where !pin.isApp {
             let kind: DockTile.Kind = switch pin.kind {
             case .file: .file
@@ -124,6 +128,11 @@ enum DockTiles {
     /// - before: the order when the drag began.
     static func landing(_ tile: DockTile, at index: Int, in tiles: [DockTile], from before: [DockTile]) -> Int {
         func nearest(_ range: ClosedRange<Int>) -> Int { min(range.upperBound, max(range.lowerBound, index)) }
+        if tile.isWidget, let end = tiles.firstIndex(where: { $0.id == widgetsEnd }) {
+            var start = end
+            while start > 0, tiles[start - 1].isWidget { start -= 1 }
+            return nearest(start...end)
+        }
         let apps = room(forApps: true, in: tiles), others = room(forApps: false, in: tiles)
         // Spaces and lines go anywhere.
         if tile.isDivider { return abs(nearest(apps) - index) <= abs(nearest(others) - index) ? nearest(apps) : nearest(others) }
@@ -153,7 +162,7 @@ enum DockTiles {
     /// group. A folder dropped in front of the widgets is the first folder, not the last.
     static func next(of tile: DockTile, at index: Int, in order: [DockTile]) -> DockTile? {
         order[min(index, order.count)...].first {
-            if case .widget = tile.kind { if case .widget = $0.kind { true } else { false } } else { $0.pin?.isApp == tile.isAppSide }
+            tile.isWidget ? $0.isWidget : $0.pin?.isApp == tile.isAppSide
         }
     }
 

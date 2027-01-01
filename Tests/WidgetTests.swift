@@ -205,6 +205,13 @@ import AppKit
         options.place = WeatherPlace(name: "Lisbon", region: "", latitude: 1, longitude: 2)
         let again = WidgetOptions(store: store)
         precondition(again.zones.isEmpty && again.timerSound == "Ping" && again.place == options.place)
+        precondition(options.controls == CardControl.standard && options.showsNews && !options.hasHands)
+        options.setControl(.lock, at: 1)
+        precondition(options.controls == [.dark, .lock, .awake, .desktop] && WidgetOptions(store: store).controls == options.controls)
+        options.setControl(.dark, at: 3)
+        precondition(options.controls == [.desktop, .lock, .awake, .dark], "one that is there already trades places, so none is there twice")
+        store.set(["dark", "gone", "lock", "sleep"], forKey: "widget.controls")
+        precondition(WidgetOptions(store: store).controls == CardControl.standard, "unknown ones are no gap on the card")
         precondition(ShortcutsLibrary.names(in: "One\nTwo words\nOne\n") == ["One", "Two words"], "two of the same name are one button")
     }
 

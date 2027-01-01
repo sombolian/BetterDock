@@ -11,6 +11,8 @@ final class VolumeMonitor: LiveSource {
         var level: Float?
         var isMuted = false
         var device = ""
+        /// The Mac's own speakers.
+        var isBuiltIn = true
     }
 
     @Published private(set) var state = State()
@@ -55,6 +57,7 @@ final class VolumeMonitor: LiveSource {
         var next = State(level: Self.read(device, Self.volume, Float(0)), isMuted: Self.read(device, Self.mute, UInt32(0)) == 1)
         var name = Self.address(kAudioObjectPropertyName), text: Unmanaged<CFString>?, size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
         if AudioObjectGetPropertyData(device, &name, 0, nil, &size, &text) == noErr { next.device = text?.takeRetainedValue() as String? ?? "" }
+        next.isBuiltIn = Self.read(device, Self.address(kAudioDevicePropertyTransportType), UInt32(0)) == kAudioDeviceTransportTypeBuiltIn
         if next != state { state = next }
     }
 

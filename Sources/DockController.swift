@@ -9,6 +9,9 @@ final class DockController: ObservableObject {
     let engine = WindowEngine.shared
     let peek = PeekController()
     let popover = GlassPopover()
+    private let previewPlayer = PreviewPlayer()
+    var volumeLabel: DispatchWorkItem?
+    private(set) lazy var live = LiveControl { [weak self] in self?.liveHome($0) }
     let label = NameLabel()
     let flights = WindowFlights()
     private let minimizeButton = MinimizeButton()
@@ -87,8 +90,14 @@ final class DockController: ObservableObject {
         peek.onTargetChange = { [weak self] in
             guard let self else { return }
             if let screen = peek.target?.screen { previewBar = bars.values.first { $0.screen == screen }?.view }
+            previewPlayer.watch(peek.target.flatMap { target in self.tiles.first { $0.id == target.key }?.bundleID })
             updateHeld()
         }
+        peek.transportOf = { [weak self] target in
+            guard let self, let tile = self.tiles.first(where: { $0.id == target.key }) else { return nil }
+            return self.previewPlayer.transport(for: tile.bundleID)
+        }
+        previewPlayer.onChange = { [weak self] in self?.peek.transportChanged() }
         escape.pressed = { [weak self] in self?.peek.dismiss() }
         popover.onClose = { [weak self] in
             self?.updateHeld()
@@ -125,6 +134,7 @@ final class DockController: ObservableObject {
                 label.hide()
             }
             bar.isAway = away
+            if away { live.follow() }
         }
     }
 
@@ -411,6 +421,8 @@ final class DockController: ObservableObject {
                 .show(tiles, on: screen, base: place.base, area: place.area, edge: edge, preferences: preferences, trashIsFull: trashIsFull)
         }
         for id in Set(bars.keys).subtracting(places.map(\.id)) { bars.removeValue(forKey: id)?.close() }
+        // It listens for news from now on.
+        if preferences.widgets.contains(.live) { live.follow() }
         reserveSpace()
         if taskbar != nil, let bar = bars.values.first?.view { prepareStart(for: bar) }
         minimizeButton.refreshSoon()
@@ -425,7 +437,7 @@ final class DockController: ObservableObject {
         let bar = BarWindow(screen: screen, actions: self)
         bar.staysOpen = { [weak self, weak bar] in
             guard let self, let bar else { return false }
-            return self.menuTile?.bar === bar.view || (self.peek.isVisible && self.previewBar === bar.view) || self.popover.isVisible
+            return self.menuTile?.bar === bar.view || (self.peek.isVisible && self.previewBar === bar.view) || self.popover.isVisible || self.live.isVisible
         }
         bar.isAway = fullScreen.displays.contains(id)
         bars[id] = bar

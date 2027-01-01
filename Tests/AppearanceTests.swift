@@ -32,6 +32,7 @@ import QuartzCore
         displays()
         colors()
         sweep()
+        marks()
         print("Appearance tests passed")
     }
 
@@ -44,7 +45,7 @@ import QuartzCore
             let tiles = tiles([.divider(.line), .divider(.spacer)], style: style)
             let bar = layout(tiles, edge, style, .init(iconSize: size, spacing: 3, edgeGap: 7, padding: 2))
             let name = "\(style) \(edge) \(size)"
-            precondition(bar.slots.map(\.id) == tiles.map(\.id), name)
+            precondition(bar.slots.map(\.id) == tiles.map(\.id).filter { taskbar == nil || $0 != DockTiles.widgetsEnd }, name)
             precondition(area.contains(bar.bar), "\(name) stays on screen")
             for slot in bar.slots {
                 // Also what lets auto-hide move all of it off the screen.
@@ -85,8 +86,11 @@ import QuartzCore
     /// The rule the bar had before it had styles, for the Mac's order.
     static func old(_ tile: DockTile, _ index: Int, _ order: [DockTile]) -> Int {
         let separator = order.firstIndex { $0.kind == .separator }!, trash = order.firstIndex { $0.kind == .trash }!
+        // Widgets have a place of their own between two lines.
+        let end = order.firstIndex { $0.id == DockTiles.widgetsEnd }!
+        if tile.isWidget { return min(end, max(separator + 1, index)) }
         let first = order.first?.bundleID == AppIdentity.finder ? 1 : 0
-        let range = tile.isAppSide ? first...max(first, separator) : (separator + 1)...max(separator + 1, trash)
+        let range = tile.isAppSide ? first...max(first, separator) : (end + 1)...max(end + 1, trash)
         return min(range.upperBound, max(range.lowerBound, index))
     }
 
@@ -137,7 +141,7 @@ import QuartzCore
     // MARK: The iPad's order
 
     static func pad() {
-        precondition(tiles(style: .pad, recent: [app("E")]).map(\.name) == ["Finder", "A", "B", "Clock", "Papers", "Trash", "", "C", "D", "E", "Apps"])
+        precondition(tiles(style: .pad, recent: [app("E")]).map(\.name) == ["Finder", "A", "B", "Clock", "", "Papers", "Trash", "", "C", "D", "E", "Apps"])
         precondition(tiles().map(\.id) == DockTiles.build(pins: [AppleLayout.finder, app("A"), app("B"), folder], widgets: [.clock],
                                                           running: [running(1, "B"), running(2, "C"), running(3, "D")]).map(\.id))
         // The three newest, none twice, none that is kept.
@@ -247,6 +251,44 @@ import QuartzCore
         return renderer
     }
 
+    /// Another app comes to the front: two marks change, quickly and at once, and nothing else moves.
+    static func marks() {
+        for style in [BarStyle.ID.mac, .shelf, .windows11, .windows10] {
+            let p = DockPreferences(store: nil)
+            p.apply(DockLook(style: style))
+            func all(front: pid_t) -> [DockTile] {
+                DockTiles.build(pins: [AppleLayout.finder], widgets: [], running: [running(1, "B"), running(2, "C"), running(3, "D")], front: front)
+            }
+            let view = BarView(frame: CGRect(x: 0, y: 0, width: 1512, height: 200)), bar = layout(all(front: 1), .bottom, style, p.barOptions(for: all(front: 1)))
+            func show(_ front: pid_t) { view.show(all(front: front), layout: bar, origin: .zero, preferences: p, trashIsFull: false, animated: true); CATransaction.flush() }
+            show(1)
+            // A taskbar draws its marks in a view of its own.
+            let stage = Self.renderer(view.taskbar ?? view)
+            defer { stage.layer = nil }
+            usleep(400_000); CATransaction.flush()
+            func inner<T>(_ object: Any, _ name: String) -> T { Mirror(reflecting: object).children.first { $0.label == name }!.value as! T }
+            func mark(_ pid: Int) -> CALayer {
+                let id = all(front: 1).first { $0.pids.first == pid_t(pid) }!.id
+                guard BarStyle.with(style).taskbar != nil else { return (inner(view, "layers") as [DockTile.ID: TileLayer])[id]!.mark }
+                let buttons: [DockTile.ID: TaskbarButton] = inner(view.taskbar!, "buttons")
+                return inner(buttons[id]!, "mark")
+            }
+            let before = (mark(1).bounds.width, mark(2).bounds.width, mark(3).bounds.width)
+            precondition(before.0 > before.1, "\(style): the app in front has the wider mark")
+            [mark(1), mark(2), mark(3)].forEach { $0.removeAllAnimations() }
+            show(2)
+            precondition(mark(1).bounds.width == before.1 && mark(2).bounds.width == before.0, "\(style): the new state holds from the first moment")
+            for pid in [1, 2] {
+                guard let move = mark(pid).animation(forKey: "bounds") else { preconditionFailure("\(style): the mark jumps") }
+                precondition(move.duration <= 0.2 && move.duration >= 0.12 && move.beginTime <= CACurrentMediaTime() + 0.001, "\(style): quick and without a wait, \(move.duration)")
+            }
+            precondition(mark(3).animation(forKey: "bounds") == nil, "\(style): the others stay as they are")
+            // Drawn again on the way, as it happens when a badge changes: the movement goes on.
+            show(2)
+            precondition(mark(2).animation(forKey: "bounds") != nil && mark(2).bounds.width == before.0)
+        }
+    }
+
     static func sweep() {
         for hover in HoverStyle.allCases {
             let p = DockPreferences(store: nil)
@@ -263,7 +305,9 @@ import QuartzCore
                 view.held = tile.id
                 CATransaction.flush()
                 let slot = bar.slot(tile.id)!, layers: [DockTile.ID: TileLayer] = inner("layers")
-                if hover == .plate || hover == .glow {
+                let cards: [DockTile.ID: WidgetHost] = inner("widgets")
+                for (id, card) in cards { precondition(card.isLit == (id == tile.id && hover != .none), "\(hover): a card lights up itself, and only under the pointer") }
+                if tile.isWidget { precondition(plate.opacity == 0, "no plate behind a card") } else if hover == .plate || hover == .glow {
                     precondition(plate.opacity == 1 && abs(plate.frame.midX - slot.icon.midX) < 0.01, "\(hover) is on \(tile.id)")
                     precondition(plate.animationKeys()?.isEmpty ?? true, "\(hover) neither slides nor fades in")
                 } else { precondition(plate.opacity == 0) }

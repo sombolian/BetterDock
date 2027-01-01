@@ -1,30 +1,44 @@
 import AppKit
 import SwiftUI
 
-/// One widget in the bar. It moves, fades and darkens under a click exactly like
+/// One widget's card in the bar. It moves, fades and darkens under a click like
 /// the icons next to it. The bar itself handles the mouse.
 final class WidgetHost: NSView {
-    private let shade = NSView()
+    let widget: DockWidget
+    private let touch = CardTouch()
+    private let host: NSHostingView<AnyView>
+    private let veil = NSView()
+    private var look = CardLook()
 
-    init(_ widget: DockWidget) {
+    init(_ widget: DockWidget, look: CardLook = CardLook()) {
+        self.widget = widget
+        self.look = look
+        host = NSHostingView(rootView: Self.content(widget, look, touch))
         super.init(frame: .zero)
         wantsLayer = true
-        let host = NSHostingView(rootView: WidgetTile(widget: widget))
         host.sizingOptions = []
-        shade.wantsLayer = true
-        shade.layer?.backgroundColor = .black
-        shade.layer?.cornerCurve = .continuous
-        shade.layer?.opacity = 0
-        for view in [host, shade] { addSubview(view) }
+        veil.wantsLayer = true
+        veil.layer?.cornerCurve = .continuous
+        veil.layer?.opacity = 0
+        for view in [host, veil] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
+    private static func content(_ widget: DockWidget, _ look: CardLook, _ touch: CardTouch) -> AnyView {
+        AnyView(WidgetTile(widget: widget).environment(\.cardLook, look).environment(\.cardTouch, touch))
+    }
+
+    func wear(_ new: CardLook) {
+        guard new != look else { return }
+        look = new
+        host.rootView = Self.content(widget, new, touch)
+    }
+
     override func resizeSubviews(withOldSize oldSize: NSSize) {
-        subviews.first?.frame = bounds
-        let side = IconGrid.plate(in: bounds.width, scale: window?.backingScaleFactor ?? 2)
-        shade.frame = bounds.insetBy(dx: (bounds.width - side) / 2, dy: (bounds.height - side) / 2)
-        shade.layer?.cornerRadius = side * IconGrid.roundness
+        host.frame = bounds
+        veil.frame = bounds
+        veil.layer?.cornerRadius = (look.form == .tall ? bounds.width : bounds.height) * CardSize.radius(widget)
     }
 
     /// The size changes at once and only the place is animated: drawing a widget anew in
@@ -34,24 +48,49 @@ final class WidgetHost: NSView {
         let frame = superview?.backingAlignedRect(frame, options: .alignAllEdgesNearest) ?? frame
         if frame.size != self.frame.size { setFrameSize(frame.size) }
         if isNew { alphaValue = 0 }
+        let opacity: CGFloat = isGhost ? 0 : 1
         NSAnimationContext.runAnimationGroup {
             // Also without an animation, to end one that is still running.
             $0.duration = animated ? 0.2 : 0
             $0.timingFunction = CAMediaTimingFunction(name: .easeOut)
             if isNew { setFrameOrigin(frame.origin) } else { animator().setFrameOrigin(frame.origin) }
-            animator().alphaValue = 1
+            animator().alphaValue = opacity
         }
     }
 
+    /// Something else stands for it at the moment. Its sources go on.
+    var isGhost = false { didSet { if isGhost != oldValue { alphaValue = isGhost ? 0 : 1 } } }
+
+    // MARK: Pointer
+
+    /// The button at a point of this view.
+    func button(at point: CGPoint) -> CardAction? {
+        let point = CGPoint(x: point.x, y: bounds.height - point.y)
+        return buttons.first { $0.frame.contains(point) }?.action
+    }
+
+    var buttons: [CardButton] { CardButton.all(widget, look.form, in: bounds.size).filter { $0.action.name != nil } }
+
+    func hover(_ action: CardAction?) { if touch.hovered != action { touch.hovered = action } }
+    func press(_ action: CardAction?) { if touch.pressed != action { touch.pressed = action } }
+
+    /// The pointer is on the card: at once, like the plate behind an icon.
+    var isLit = false { didSet { if isLit != oldValue { shade() } } }
     /// Like `TileLayer.isPressed`.
-    var isPressed = false {
-        didSet {
-            guard isPressed != oldValue, let layer = shade.layer else { return }
+    var isPressed = false { didSet { if isPressed != oldValue { shade() } } }
+
+    private func shade() {
+        guard let layer = veil.layer else { return }
+        let isDark = look.isClear || effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let (gray, opacity): (CGFloat, Float) = isPressed ? (0, 0.22) : isDark ? (1, isLit ? 0.09 : 0) : (0, isLit ? 0.06 : 0)
+        // Comes at once and leaves softly.
+        if opacity < layer.opacity {
             let fade = CABasicAnimation(keyPath: "opacity")
-            fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
-            fade.duration = isPressed ? 0.04 : 0.14
-            layer.opacity = isPressed ? 0.42 : 0
-            layer.add(fade, forKey: "press")
-        }
+            fade.fromValue = layer.opacity
+            fade.duration = 0.1
+            layer.add(fade, forKey: "shade")
+        } else { layer.removeAnimation(forKey: "shade") }
+        if opacity > 0 { layer.backgroundColor = CGColor(gray: gray, alpha: 1) }
+        layer.opacity = opacity
     }
 }

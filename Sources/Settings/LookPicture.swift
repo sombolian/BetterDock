@@ -12,7 +12,7 @@ struct LookPicture: NSViewRepresentable {
 
     /// A few of the user's apps, their Trash, and whatever the style adds.
     static func sample(_ tiles: [DockTile]) -> [DockTile] {
-        let apps = tiles.filter { $0.kind == .app && $0.pin != nil }.prefix(4), end = tiles.filter { $0.kind == .separator || $0.kind == .trash }
+        let apps = tiles.filter { $0.kind == .app && $0.pin != nil }.prefix(4), end = tiles.filter { $0.id == "separator" || $0.kind == .trash }
         return apps.map { tile in
             var tile = tile
             tile.badge = nil

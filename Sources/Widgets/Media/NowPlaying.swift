@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// What Music or Spotify is playing. Listens to what they announce themselves,
 /// which needs no permission; asks them directly only once the user allowed it.
@@ -6,7 +7,9 @@ final class NowPlaying: LiveSource {
     static let shared = NowPlaying()
 
     @Published private(set) var playback: Playback?
-    @Published private(set) var artwork: CGImage?
+    @Published private(set) var artwork: CGImage? { didSet { if artwork !== oldValue { tint = artwork.flatMap(Artwork.tint) ?? .white } } }
+    /// The cover's colour, bright enough to be seen on black.
+    @Published private(set) var tint = Color.white
     /// Whether BetterDock may control the player that runs.
     @Published private(set) var access = PlayerLink.Permission.gone
 
@@ -14,6 +17,7 @@ final class NowPlaying: LiveSource {
     private var tokens: [(NotificationCenter, NSObjectProtocol)] = []
     /// The track the artwork belongs to.
     private var artworkTrack: Track?
+    private var wish: PlayerWish?
 
     // MARK: Listening
 
@@ -48,12 +52,28 @@ final class NowPlaying: LiveSource {
 
     @objc private func heard(_ note: Notification) {
         guard let player = Player.allCases.first(where: { $0.notification == note.name }) else { return }
-        let new = Playback(player, info: note.userInfo ?? [:], at: Date())
+        var new = Playback(player, info: note.userInfo ?? [:], at: Date())
+        // Stopped is not gone: as long as the player is open, its last song can go on.
+        if new == nil, var old = playback, old.player == player, player.pid != nil {
+            (old.position, old.asOf, old.isPlaying) = (old.position(at: Date()), Date(), false)
+            new = old
+        }
         // A paused player must not push away the one that plays.
         if let old = playback, old.player != player, old.isPlaying, new?.isPlaying != true { return }
-        show(new)
+        take(new)
         // Music's announcement has no position.
         if new?.position == nil || access != .granted { refresh() }
+    }
+
+    /// Everything a player says goes through here.
+    private func take(_ new: Playback?) {
+        guard var new, let wish else { return show(new) }
+        if wish.believes(new.isPlaying) { self.wish = nil } else {
+            // An old answer. The song may be new all the same.
+            new.isPlaying = wish.isPlaying
+            DispatchQueue.main.asyncAfter(deadline: .now() + PlayerWish.pause) { [weak self] in if self?.wish != nil { self?.refresh() } }
+        }
+        show(new)
     }
 
     private func show(_ new: Playback?) {
@@ -79,7 +99,7 @@ final class NowPlaying: LiveSource {
                 return try? link.playback()
             }
             guard let best = states.first(where: \.isPlaying) ?? states.first else { return }
-            DispatchQueue.main.async { self?.show(best) }
+            DispatchQueue.main.async { self?.take(best) }
         }
     }
 
@@ -97,11 +117,38 @@ final class NowPlaying: LiveSource {
 
     func send(_ command: PlayerLink.Command) {
         guard let player = target else { return }
-        queue.async { [weak self] in
+        var command = command
+        // The button answers at once, and asks for exactly what it shows.
+        if command == .toggle, var now = playback {
+            command = now.isPlaying ? .pause : .play
+            (now.position, now.asOf) = (now.position(at: Date()), Date())
+            now.isPlaying.toggle()
+            wish = PlayerWish(now.isPlaying)
+            playback = now
+        }
+        #if DEBUG
+        if TestSamples.isActive { return }
+        #endif
+        queue.async { [weak self, command] in
             guard let link = PlayerLink(player), link.permission(asking: false) == .granted else { return }
             try? link.send(command)
             // The player needs a moment to change.
             Thread.sleep(forTimeInterval: 0.15)
+            DispatchQueue.main.async { self?.refresh() }
+        }
+    }
+
+    func seek(to position: TimeInterval) {
+        guard let player = target, var now = playback else { return }
+        (now.position, now.asOf) = (position, Date())
+        playback = now
+        #if DEBUG
+        if TestSamples.isActive { return }
+        #endif
+        queue.async { [weak self] in
+            guard let link = PlayerLink(player), link.permission(asking: false) == .granted else { return }
+            try? link.seek(to: position)
+            Thread.sleep(forTimeInterval: 0.1)
             DispatchQueue.main.async { self?.refresh() }
         }
     }

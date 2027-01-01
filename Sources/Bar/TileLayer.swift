@@ -106,6 +106,7 @@ final class TileLayer: CALayer {
     private func crisp(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: (x * 2).rounded() / 2, y: (y * 2).rounded() / 2) }
 
     private func showMark(_ tile: DockTile, _ metrics: BarMetrics, _ edge: DockEdge, _ look: Look) {
+        let wasShown = !mark.isHidden && !mark.bounds.isEmpty
         mark.isHidden = false
         // A line is flatter than the dot and tells the app in front by its length.
         let isLine = look.mark == .line
@@ -118,13 +119,15 @@ final class TileLayer: CALayer {
         case .left: CGPoint(x: frame.minX + metrics.markInset, y: frame.midY)
         case .right: CGPoint(x: frame.maxX - metrics.markInset, y: frame.midY)
         }
-        // It says which app is in front, so it changes at once. Only on the way to another place does it glide.
+        // It says which app is in front, so it starts to change at once. On the way to another place it glides along with its icon.
         let stays = hypot(mark.frame.midX - center.x, mark.frame.midY - center.y) < 1.5
         CATransaction.begin()
         if stays { CATransaction.setDisableActions(true) }
-        mark.cornerRadius = height / 2
-        mark.frame = CGRect(origin: crisp(center.x - size.width / 2, center.y - size.height / 2), size: size)
-        paint(mark, look, bright: tile.isActive ? 0.72 : 0.5, dim: tile.isActive ? 0.7 : 0.5)
+        MarkMotion.run(resizes: stays && wasShown && mark.bounds.size != size) {
+            mark.cornerRadius = height / 2
+            mark.frame = CGRect(origin: crisp(center.x - size.width / 2, center.y - size.height / 2), size: size)
+            paint(mark, look, bright: tile.isActive ? 0.72 : 0.5, dim: tile.isActive ? 0.7 : 0.5)
+        }
         CATransaction.commit()
     }
 

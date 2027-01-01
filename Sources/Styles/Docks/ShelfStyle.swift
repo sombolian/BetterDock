@@ -243,11 +243,13 @@ private final class ShelfDress: BarDress {
         // A lamp in the front edge, or at the side of the strip.
         let long = spot.metrics.icon * (spot.tile.isActive ? 0.5 : 0.36), flat = spot.metrics.icon * (spot.tile.isActive ? 0.22 : 0.17)
         let frame = spot.slot.frame, inset = ShelfShape(icon: spot.metrics.icon).lip * 0.55
-        switch spot.edge {
-        case .bottom: mark.frame = CGRect(x: frame.midX - long / 2, y: frame.minY + inset - flat / 2, width: long, height: flat)
-        case .left: mark.frame = CGRect(x: frame.minX + inset - flat / 2 + 2, y: frame.midY - long / 2, width: flat, height: long)
-        case .right: mark.frame = CGRect(x: frame.maxX - inset - flat / 2 - 2, y: frame.midY - long / 2, width: flat, height: long)
+        let place = switch spot.edge {
+        case .bottom: CGRect(x: frame.midX - long / 2, y: frame.minY + inset - flat / 2, width: long, height: flat)
+        case .left: CGRect(x: frame.minX + inset - flat / 2 + 2, y: frame.midY - long / 2, width: flat, height: long)
+        case .right: CGRect(x: frame.maxX - inset - flat / 2 - 2, y: frame.midY - long / 2, width: flat, height: long)
         }
+        let stays = hypot(mark.frame.midX - place.midX, mark.frame.midY - place.midY) < 1.5
+        MarkMotion.run(resizes: stays && !mark.isHidden && mark.bounds.size != place.size) { mark.frame = place }
         return true
     }
 

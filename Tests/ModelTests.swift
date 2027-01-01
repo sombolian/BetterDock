@@ -33,7 +33,7 @@ import AppKit
                       running(4, "com.example.atlas"), running(5, ""), running(6, "")],
             recent: [4, 3, 2], front: 4, badges: ["com.example.brush": "7"])
         precondition(tiles.map(\.id) == ["app:com.apple.finder", "app:com.example.atlas", "app:com.example.brush",
-                                         "app:pid:5", "app:pid:6", "separator", "widget:clock", "f", "trash"],
+                                         "app:pid:5", "app:pid:6", "separator", "widget:clock", "separator:widgets", "f", "trash"],
                      "one tile per app, in order, and apps without a bundle ID stay apart")
         let atlas = tiles[1]
         precondition(atlas.pids == [4, 2] && atlas.isActive && !tiles[2].isActive, "most recent instance first")

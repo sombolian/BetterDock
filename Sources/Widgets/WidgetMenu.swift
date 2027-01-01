@@ -27,10 +27,12 @@ extension DockController {
 enum WidgetMenu {
     static func items(for widget: DockWidget, options: WidgetOptions = .shared) -> [NSMenuItem] {
         switch widget {
+        case .live:
+            return items(for: .media, options: options) + [ActionItem("Grow When Something Happens", isOn: options.showsNews) { options.showsNews.toggle() }]
         case .clock:
-            var items = [ActionItem("Analog", isOn: !options.isDigital) { options.isDigital = false },
-                         ActionItem("Digital", isOn: options.isDigital) { options.isDigital = true }]
-            if !options.isDigital { items.append(ActionItem("Second Hand", isOn: options.hasSecondHand) { options.hasSecondHand.toggle() }) }
+            var items = [ActionItem("Digits", isOn: !options.hasHands) { options.hasHands = false },
+                         ActionItem("Dial", isOn: options.hasHands) { options.hasHands = true }]
+            if options.hasHands { items.append(ActionItem("Second Hand", isOn: options.hasSecondHand) { options.hasSecondHand.toggle() }) }
             return items
         case .calendar: return [open("Open Calendar", "com.apple.iCal")]
         case .weather:
@@ -63,6 +65,7 @@ enum WidgetMenu {
                     ActionItem("Memory", isOn: options.activityFace == .memory) { options.activityFace = .memory },
                     .separator(), open("Open Activity Monitor", "com.apple.ActivityMonitor")]
         case .shortcuts: return [open("Open Shortcuts", "com.apple.shortcuts")]
+        case .controls: return options.controls.map { control in ActionItem(control.title) { _ = control.perform() } }
         }
     }
 

@@ -3,16 +3,19 @@ import AppKit
 /// Talks to Music and Spotify in the vocabulary of their scripting dictionaries.
 /// Blocks until the player answers: never call it on the main thread.
 struct PlayerLink {
-    enum Command: String { case toggle = "PlPs", next = "Next", previous = "Prev" }
+    enum Command: String { case toggle = "PlPs", play = "Play", pause = "Paus", next = "Next", previous = "Prev" }
     enum Permission { case granted, denied, unasked, gone }
     enum Failure: Error { case noAnswer }
 
     var player: Player
     var target: NSAppleEventDescriptor
 
+    /// Tests put a player of their own there, so that none of them ever touches the user's music.
+    static var address: (Player) -> NSAppleEventDescriptor? = { $0.pid.map(NSAppleEventDescriptor.init(processIdentifier:)) }
+
     init?(_ player: Player) {
-        guard let pid = player.pid else { return nil }
-        self.init(player: player, target: NSAppleEventDescriptor(processIdentifier: pid))
+        guard let target = Self.address(player) else { return nil }
+        self.init(player: player, target: target)
     }
 
     init(player: Player, target: NSAppleEventDescriptor) {
@@ -35,6 +38,15 @@ struct PlayerLink {
         // Music goes back to the start of a track first, like its own button.
         let code = player == .music && command == .previous ? "Back" : command.rawValue
         _ = try ask(event: player == .music ? "hook" : "spfy", code, nil)
+    }
+
+    /// Goes to another place in the song, in seconds.
+    func seek(to position: TimeInterval) throws {
+        let message = NSAppleEventDescriptor(eventClass: Self.code("core"), eventID: Self.code("setd"), targetDescriptor: target,
+                                             returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        message.setParam(Self.property("pPos"), forKeyword: keyDirectObject)
+        message.setParam(NSAppleEventDescriptor(double: position), forKeyword: AEKeyword(keyAEData))
+        _ = try message.sendEvent(options: [.waitForReply, .neverInteract], timeout: 3)
     }
 
     func playback() throws -> Playback? {

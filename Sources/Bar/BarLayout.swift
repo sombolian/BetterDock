@@ -7,6 +7,7 @@ struct BarLayout: Equatable {
         var kind: DockTile.Kind
         /// The tile's share of the bar. Neighbours touch, so there is no dead gap.
         var frame: CGRect
+        /// The icon, or a widget's card.
         var icon: CGRect
         /// In a full taskbar's overflow. The frame is that of the overflow button.
         var isHidden = false
@@ -51,8 +52,10 @@ struct BarLayout: Equatable {
             return
         }
         let available = edge.isHorizontal ? area.width : area.height
+        var form = edge.isHorizontal ? CardForm.wide : .tall
         func measure(_ icon: CGFloat) -> (BarMetrics, CGFloat) {
             var metrics = style.metrics(icon)
+            metrics.cardForm = form
             metrics.pitch += options.spacing
             if let gap = options.edgeGap, style.options.contains(.edgeGap) { metrics.edgeGap = gap }
             metrics = metrics.padded(options.padding)
@@ -61,6 +64,11 @@ struct BarLayout: Equatable {
         var icon = options.iconSize
         var (metrics, length) = measure(icon)
         let room = available - 10
+        // What a card says can be shorter. Icons only get smaller when that isn't enough.
+        if length > room, form == .wide {
+            form = .narrow
+            (metrics, length) = measure(icon)
+        }
         for _ in 0..<6 where length > room {
             icon = max(12, (icon * room / length * 2).rounded(.down) / 2)
             (metrics, length) = measure(icon)
@@ -89,8 +97,9 @@ struct BarLayout: Equatable {
             case .left: CGPoint(x: metrics.rise, y: 0)
             case .right: CGPoint(x: -metrics.rise, y: 0)
             }
-            let icon = CGRect(x: Self.crisp(frame.midX + rise.x - metrics.icon / 2), y: Self.crisp(frame.midY + rise.y - metrics.icon / 2),
-                              width: metrics.icon, height: metrics.icon)
+            let body = metrics.body(of: tile.kind)
+            let icon = CGRect(x: Self.crisp(frame.midX + rise.x - body.width / 2), y: Self.crisp(frame.midY + rise.y - body.height / 2),
+                              width: body.width, height: body.height)
             slots.append(Slot(id: tile.id, kind: tile.kind, frame: frame, icon: icon))
             cursor += size
         }

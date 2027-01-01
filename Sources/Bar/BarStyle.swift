@@ -77,6 +77,10 @@ struct BarMetrics: Equatable {
     var air: CGFloat = 1
     /// Height of an unread count. nil: Apple's share of the icon.
     var badge: CGFloat?
+    /// The short side of a widget's card. nil: a little less than an icon.
+    var ownCard: CGFloat?
+    var cardForm = CardForm.wide
+    var card: CGFloat { ownCard ?? icon * CardSize.side }
 
     /// The same bar with `extra` points more on every side of the icons.
     func padded(_ extra: CGFloat) -> BarMetrics {
@@ -90,10 +94,18 @@ struct BarMetrics: Equatable {
         return metrics
     }
 
+    /// What a tile shows: an icon, or a widget's card in whole points.
+    func body(of kind: DockTile.Kind) -> CGSize {
+        guard case .widget(let widget) = kind else { return CGSize(width: icon, height: icon) }
+        let size = CardSize.size(widget, cardForm, side: card)
+        return CGSize(width: size.width.rounded(), height: size.height.rounded())
+    }
+
     func slot(for kind: DockTile.Kind) -> CGFloat {
         switch kind {
         case .separator, .line: separatorSlot
         case .spacer: spacerSlot
+        case .widget(let widget): card * CardSize.length(widget, cardForm) + icon * CardSize.gap
         default: pitch
         }
     }

@@ -15,8 +15,8 @@ enum PadStyle {
     /// What the user put there, a line, and what is open or was a moment ago.
     static func arrange(_ tiles: [DockTile]) -> [DockTile] {
         let recent = tiles.filter { $0.kind == .app && $0.pin == nil }
-        let own = tiles.filter { $0.kind != .separator && !($0.kind == .app && $0.pin == nil) }
-        return own + tiles.filter { $0.kind == .separator } + recent + [.launcher]
+        let own = tiles.filter { $0.id != "separator" && !($0.kind == .app && $0.pin == nil) }
+        return own + tiles.filter { $0.id == "separator" } + recent + [.launcher]
     }
 }
 

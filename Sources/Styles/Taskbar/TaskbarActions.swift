@@ -241,7 +241,7 @@ struct OverflowPanel: View {
         let grid = LazyVGrid(columns: Array(repeating: GridItem(.fixed(48), spacing: 0), count: columns), spacing: 0) {
             ForEach(tiles) { tile in
                 Group {
-                    if case .widget(let widget) = tile.kind { WidgetTile(widget: widget).frame(width: 32, height: 32) } else if
+                    if case .widget(let widget) = tile.kind { Image(systemName: widget.symbol).font(.system(size: 20)) } else if
                         let picture = TileIcons.shared.picture(for: tile, side: 30, scale: scale, trashIsFull: false,
                                                                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)!) {
                         Image(decorative: picture, scale: scale)

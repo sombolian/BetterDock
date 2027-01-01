@@ -1,21 +1,27 @@
 import SwiftUI
 
-/// A yellow slip of paper with the first words of the note. Not Apple's notepad:
-/// that icon opens another app.
+/// The first words of the note.
 struct NotesTile: View {
     @ObservedObject private var pad = NotePad.shared
-    private static let ink = Color(rgb: 0x4A3A08)
+    @Environment(\.cardLook) private var look
 
     var body: some View {
         let words = pad.beginning
-        IconPlate(LinearGradient(colors: [Color(rgb: 0xFFE27A), Color(rgb: 0xFBCB3C)], startPoint: .top, endPoint: .bottom)) { side in
-            if words.isEmpty {
-                Image(systemName: "pencil.line").font(.system(size: side * 0.44, weight: .semibold)).foregroundStyle(Self.ink.opacity(0.8))
-            } else {
-                Text(words).font(.system(size: side * 0.18, weight: .semibold)).foregroundStyle(Self.ink).lineLimit(4)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.horizontal, side * 0.12).padding(.top, side * 0.1).padding(.bottom, side * 0.06)
+        CardPlate { _, side in
+            Group {
+                if words.isEmpty {
+                    HStack(spacing: side * 0.1) {
+                        Image(systemName: "square.and.pencil").font(.system(size: side * (look.form == .tall ? 0.38 : 0.27), weight: .medium))
+                        if look.form != .tall { Text("Write a note").font(.system(size: side * 0.19, weight: .medium)).lineLimit(2) }
+                    }
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    Text(words).font(.system(size: side * (look.form == .tall ? 0.155 : 0.175), weight: .medium)).lineSpacing(side * 0.01)
+                        .lineLimit(look.form == .tall ? 4 : 3).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                }
             }
+            .padding(.horizontal, side * (look.form == .tall ? 0.12 : 0.18)).padding(.vertical, side * 0.1)
         }
     }
 }

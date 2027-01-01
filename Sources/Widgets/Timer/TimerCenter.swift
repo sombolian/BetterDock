@@ -86,6 +86,10 @@ final class TimerCenter: LiveSource {
 
     static let sounds = ["Glass", "Hero", "Ping", "Submarine", "Funk", "Blow", "Sosumi", "Purr"]
 
+    #if DEBUG
+    func pretend(_ countdown: Countdown) { self.countdown = countdown; now = Date() }
+    #endif
+
     override func start() { tick() }
     override func stop() { redraw?.invalidate() }
 
