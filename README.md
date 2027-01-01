@@ -152,6 +152,7 @@ It hides Apple’s Dock while it runs and brings it back when you quit. If Bette
 
 - There is no magnification.
 - If an app has several windows open and they aren’t about full size, macOS minimizes with its own animation. The same goes for ⌘M.
+- Starting or quitting BetterDock restarts Apple’s Dock, and macOS then opens your minimized windows again.
 - It needs Apple silicon, and nobody has tested it on macOS 27.3 yet.
 
 ### What if I want to keep Apple’s Dock?
