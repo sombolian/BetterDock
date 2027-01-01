@@ -319,6 +319,15 @@ import AppKit
     static func logos() {
         TaskbarLogo.folder = nil
         precondition(TaskbarLogo.windows11.picture == nil && TaskbarLogo.windows11Dark.picture == nil && TaskbarLogo.windows10.picture == nil, "a public build has its own mark")
+        // Four panes that fill the square, with a gap between them, at every size it is drawn in.
+        for (mark, lean) in [(PaneMark(gap: 0.055), false), (PaneMark(gap: 0.05, lean: 0.085), true)] {
+            for side in [16.0, 24, 36] {
+                let path = mark.path(in: CGRect(x: 0, y: 0, width: side, height: side))
+                precondition(abs(path.boundingRect.width - side) < 0.01 && abs(path.boundingRect.height - side) < 0.01)
+                for (x, y) in [(0.2, 0.25), (0.8, 0.25), (0.2, 0.75), (0.8, 0.75)] { precondition(path.contains(CGPoint(x: x * side, y: y * side))) }
+                precondition(!path.contains(CGPoint(x: side * 0.2, y: side * 0.5)) && path.contains(CGPoint(x: 0.3, y: 0.3)) == !lean, "straight, or leaning away")
+            }
+        }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("logos-\(UUID().uuidString)")
         try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
