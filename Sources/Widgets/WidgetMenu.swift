@@ -28,7 +28,7 @@ enum WidgetMenu {
     static func items(for widget: DockWidget, options: WidgetOptions = .shared) -> [NSMenuItem] {
         switch widget {
         case .live:
-            return items(for: .media, options: options) + [ActionItem("Grow When Something Happens", isOn: options.showsNews) { options.showsNews.toggle() }]
+            return items(for: .media, options: options) + [ActionItem("Show What Happens", isOn: options.showsMoments) { options.showsMoments.toggle() }]
         case .clock:
             var items = [ActionItem("Digits", isOn: !options.hasHands) { options.hasHands = false },
                          ActionItem("Dial", isOn: options.hasHands) { options.hasHands = true }]

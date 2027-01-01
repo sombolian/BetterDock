@@ -5,6 +5,7 @@ import SwiftUI
 /// bar, and only then it gets a shape. See `LiveStage`.
 struct LiveTile: View {
     @ObservedObject private var center = LiveCenter.shared
+    @ObservedObject private var options = WidgetOptions.shared
     @Environment(\.cardLook) private var look
     @Environment(\.colorScheme) private var scheme
 
@@ -12,12 +13,20 @@ struct LiveTile: View {
         let isDark = look.isClear || scheme == .dark
         GeometryReader { space in
             let side = look.form == .tall ? space.size.width : space.size.height
-            let second = look.form == .wide ? center.second : nil
-            HStack(spacing: side * 0.22) {
-                LiveFace(activity: center.main, side: side, form: look.form, hasCompany: second != nil)
-                if let second { LiveBubble(activity: second, side: side).transition(.scale(scale: 0.5).combined(with: .opacity)) }
+            let second = look.form == .wide ? center.second : nil, moment = options.growsForMoments ? nil : center.shown
+            ZStack {
+                if let moment {
+                    MomentFace(shown: moment, side: side, form: look.form, isHeld: center.isHeld).id(moment.id).transition(.blurReplace)
+                } else {
+                    HStack(spacing: side * 0.22) {
+                        LiveFace(activity: center.main, side: side, form: look.form, hasCompany: second != nil)
+                        if let second { LiveBubble(activity: second, side: side).transition(.scale(scale: 0.5).combined(with: .opacity)) }
+                    }
+                    .transition(.blurReplace)
+                }
             }
             .frame(width: space.size.width, height: space.size.height)
+            .animation(.spring(duration: 0.34, bounce: 0.15), value: moment?.id)
             .animation(.spring(duration: 0.36, bounce: 0.2), value: center.activities)
             .animation(.spring(duration: 0.36, bounce: 0.2), value: center.main)
         }
@@ -26,6 +35,7 @@ struct LiveTile: View {
         // On clear glass anything can be behind it.
         .shadow(color: .black.opacity(look.isClear ? 0.55 : 0), radius: 2, y: 0.5)
         .watches(center).watches(NowPlaying.shared).watches(TimerCenter.shared).watches(BatteryMonitor.shared).watches(VolumeMonitor.shared).watches(MinuteTicker.shared)
+        .watches(MomentSources.shared).watches(NetworkMonitor.shared)
     }
 }
 
@@ -104,15 +114,8 @@ private struct LiveFace: View {
         Text(text).font(.system(size: side * 0.215, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
     }
 
-    /// Fades out where there is no more room. Dots would take the place of two letters.
-    @ViewBuilder private func name(_ text: String) -> some View {
-        let room = side * (form == .tall ? 0.96 : form == .narrow || hasCompany ? 1.02 : 1.72), size = side * 0.235
-        let title = Text(text).font(.system(size: size, weight: .semibold)).lineLimit(1)
-        let width = (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .semibold)]).width
-        if width <= room { title.fixedSize() } else if width <= room * 1.16 { title.minimumScaleFactor(0.8).frame(width: room, alignment: .leading) } else {
-            title.fixedSize().frame(width: room, alignment: .leading).clipped()
-                .mask { LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.84), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing) }
-        }
+    private func name(_ text: String) -> some View {
+        FadingLine(text: text, size: side * 0.235, weight: .semibold, room: side * (form == .tall ? 0.96 : form == .narrow || hasCompany ? 1.02 : 1.72))
     }
 }
 

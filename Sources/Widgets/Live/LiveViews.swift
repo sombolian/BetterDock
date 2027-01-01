@@ -3,16 +3,25 @@ import SwiftUI
 /// What one shape of the live card shows once it has grown out of the bar.
 enum LiveContent: Equatable {
     /// For a moment, by itself.
-    case news(LiveActivity)
+    case news(LiveCenter.Shown)
     /// For as long as the pointer is on it. Smaller in a stack with others.
     case open(LiveActivity, isAlone: Bool)
 
-    var activity: LiveActivity { switch self { case .news(let activity), .open(let activity, _): activity } }
+    var activity: LiveActivity { switch self { case .news: .moment; case .open(let activity, _): activity } }
 
     /// One for everything that goes on, the one the small card shows next to the bar.
     static func stack(_ main: LiveActivity, _ activities: [LiveActivity]) -> [LiveContent] {
         let all = [main] + activities.filter { $0 != main }
         return all.map { .open($0, isAlone: all.count == 1) }
+    }
+
+    /// A new percentage is no new thing.
+    static func == (one: LiveContent, other: LiveContent) -> Bool {
+        switch (one, other) {
+        case (.news(let one), .news(let other)): one.id == other.id
+        case (.open(let one, let isOneAlone), .open(let other, let isOtherAlone)): one == other && isOneAlone == isOtherAlone
+        default: false
+        }
     }
 
     static let biggest = stack(.music, [.music, .timer, .time])
@@ -35,7 +44,7 @@ struct LiveStageView: View {
     var body: some View {
         Group {
             switch content {
-            case .news(let activity): LiveNews(activity: activity)
+            case .news(let shown): LiveNews(shown: shown)
             case .open(.music, _): LiveMusic()
             case .open(.timer, _): LiveTimer()
             case .open(_, let isAlone): LiveDay(isAlone: isAlone)
@@ -56,48 +65,38 @@ private struct CoverGlow: View {
     }
 }
 
-private struct LiveNews: View {
-    var activity: LiveActivity
+struct LiveNews: View {
+    @State var shown: LiveCenter.Shown
     @ObservedObject private var media = NowPlaying.shared
-    @ObservedObject private var battery = BatteryMonitor.shared
-    @ObservedObject private var sound = VolumeMonitor.shared
+
+    private var moment: LiveMoment { shown.moment }
 
     var body: some View {
-        switch activity {
-        case .power:
-            let state = battery.state, color = state.isPluggedIn ? Paint.green : (state.percent ?? 100) <= 20 ? Paint.red : Color.white
-            row(state.isPluggedIn ? "Charging" : (state.percent ?? 100) <= 20 ? "Low battery" : "On battery", state.brief) {
-                Image(systemName: state.isPluggedIn ? "bolt.fill" : Self.battery(state.percent ?? 100)).font(.system(size: 19, weight: .semibold)).foregroundStyle(color)
-            } end: {
-                Text("\(state.percent ?? 0)%").font(.system(size: 20, weight: .semibold)).monospacedDigit().foregroundStyle(color)
+        MomentClock(start: shown.start, motion: moment.motion) { time in
+            HStack(spacing: 12) {
+                MomentPicture(moment: moment, time: time, side: 46)
+                if case .volume(let level, let isMuted) = moment {
+                    VolumeBar(level: isMuted ? 0 : level, height: 7)
+                } else {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(moment.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                        if !moment.detail.isEmpty { Text(moment.detail).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
+                    }
+                    Spacer(minLength: 8)
+                }
+                if case .song = moment { WaveBars(color: media.tint, isPlaying: media.playback?.isPlaying == true).frame(width: 24, height: 20) } else if let percent = moment.percent {
+                    Text("\(percent)%").font(.system(size: 20, weight: .semibold)).monospacedDigit().foregroundStyle(color)
+                }
             }
-        case .sound:
-            row(sound.state.device, "Connected") { Image(systemName: Self.symbol(sound.state.device)).font(.system(size: 20, weight: .medium)) } end: {
-                if let level = sound.state.level { Text("\(Int((level * 100).rounded()))%").font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundStyle(.white.opacity(0.6)) }
-            }
-        default:
-            row(media.playback?.track.title ?? "", media.playback?.track.artist ?? "") { LiveCover(side: 44, radius: 0.26) } end: {
-                WaveBars(color: media.tint, isPlaying: media.playback?.isPlaying == true).frame(width: 24, height: 20)
-            }
-            .background { CoverGlow().padding(-16) }
+            .padding(.leading, 11).padding(.trailing, 22).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .background { if case .song = moment { CoverGlow().padding(-16) } }
+        // It keeps the last numbers when it is over and on its way back.
+        .onReceive(LiveCenter.shared.$shown) { if let new = $0, new.id == shown.id { shown = new } }
     }
 
-    private func row(_ title: String, _ detail: String, @ViewBuilder picture: () -> some View, @ViewBuilder end: () -> some View) -> some View {
-        HStack(spacing: 11) {
-            picture().frame(width: 44, height: 44)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                if !detail.isEmpty { Text(detail).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
-            }
-            Spacer(minLength: 8)
-            end()
-        }
-        .padding(.leading, 11).padding(.trailing, 22).frame(maxHeight: .infinity)
-    }
-
-    static func battery(_ percent: Int) -> String {
-        "battery.\(percent <= 12 ? 0 : percent <= 37 ? 25 : percent <= 62 ? 50 : percent <= 87 ? 75 : 100)percent"
+    private var color: Color {
+        switch moment { case .charging: Paint.green; case .low: Paint.red; default: .white }
     }
 
     static func symbol(_ device: String) -> String {

@@ -330,14 +330,15 @@ import Combine
         precondition(late.frame("d") == small)
 
         // The list lags behind and shows the full size once more: old news, twice over.
-        let behind = Self.desk("e", pace: 0.3)
+        // At full speed, because a timer that comes a few milliseconds late would spoil it.
+        let behind = Self.desk("e", pace: 1)
         for (count, end) in [(1, below), (2, small)] {
             behind.size("e", full)
             precondition(behind.asked.count == count && behind.frame("e") == end)
             behind.put("e", full)
-            behind.wait(0.065)
+            behind.wait(0.2)
             behind.put("e", end)
-            behind.wait(0.4)
+            behind.wait(1.3)
             precondition(behind.asked.count == count && behind.frame("e") == end, "\(behind.asked)")
         }
 

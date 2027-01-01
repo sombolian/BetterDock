@@ -18,8 +18,12 @@ final class WidgetOptions: ObservableObject {
     @Published var activityFace: ActivityFace { didSet { store.set(activityFace.rawValue, forKey: "widget.activityFace") } }
     /// Names of the shortcuts to show. Empty for all.
     @Published var shortcuts: [String] { didSet { store.set(shortcuts, forKey: "widget.favorites") } }
-    /// The live card grows by itself when something happens.
-    @Published var showsNews: Bool { didSet { store.set(showsNews, forKey: "widget.news") } }
+    /// The live card shows what has just happened.
+    @Published var showsMoments: Bool { didSet { store.set(showsMoments, forKey: "widget.news") } }
+    /// In a shape that grows out of the bar, instead of in the card itself.
+    @Published var growsForMoments: Bool { didSet { store.set(growsForMoments, forKey: "widget.moments.grow") } }
+    /// Those the user doesn't want to see.
+    @Published var mutedMoments: Set<LiveMoment.Kind> { didSet { store.set(mutedMoments.map(\.rawValue).sorted(), forKey: "widget.moments.off") } }
     /// Always four.
     @Published var controls: [CardControl] { didSet { store.set(controls.map(\.rawValue), forKey: "widget.controls") } }
 
@@ -39,7 +43,9 @@ final class WidgetOptions: ObservableObject {
             ?? (store.object(forKey: "widget.timerSound") as? Bool == false ? "" : "Glass")
         activityFace = store.string(forKey: "widget.activityFace").flatMap(ActivityFace.init) ?? .cpu
         shortcuts = store.stringArray(forKey: "widget.favorites") ?? []
-        showsNews = store.object(forKey: "widget.news") as? Bool ?? true
+        showsMoments = store.object(forKey: "widget.news") as? Bool ?? true
+        growsForMoments = store.bool(forKey: "widget.moments.grow")
+        mutedMoments = Set((store.stringArray(forKey: "widget.moments.off") ?? []).compactMap(LiveMoment.Kind.init))
         let saved = (store.stringArray(forKey: "widget.controls") ?? []).compactMap(CardControl.init)
         controls = saved.count == 4 && Set(saved).count == 4 ? saved : CardControl.standard
     }

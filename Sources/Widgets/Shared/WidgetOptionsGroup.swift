@@ -10,7 +10,11 @@ struct WidgetOptionsGroup: View {
         SettingsGroup(widget.title, footer: footer) {
             switch widget {
             case .live:
-                ToggleRow("Grow when something happens", $options.showsNews, detail: "A new song, the charger, headphones")
+                ToggleRow("Show what happens", $options.showsMoments, detail: "A short animation, then back to what the card showed before")
+                if options.showsMoments {
+                    ChoiceRow("Where", $options.growsForMoments, [(false, "In the card"), (true, "Grown out of the Dock")])
+                    MomentGallery(options: options)
+                }
                 SettingsDivider()
                 MediaOptions()
             case .clock: ClockOptions(options: options)
@@ -39,6 +43,7 @@ struct WidgetOptionsGroup: View {
 
     private var footer: String? {
         switch widget {
+        case .live where options.showsMoments: "Click one to see it in the Dock."
         case .weather: "\(OpenMeteo.credit). Only the city’s position is sent."
         case .media: "Covers come from Music itself, or from Spotify’s server."
         case .notes: "The note is a file on this Mac. It’s still there when you add the widget again."

@@ -10,11 +10,16 @@ import SwiftUI
     static func main() {
         _ = NSApplication.shared
         order()
-        news()
+        moments()
+        queue()
+        sources()
+        clock()
+        words()
         turning()
         places()
         stage()
         pointer()
+        clicks()
         print("Live tests passed")
     }
 
@@ -34,21 +39,139 @@ import SwiftUI
         precondition(LiveCenter.second([.music, .time], main: .music) == nil && LiveCenter.second([.music, .time], main: .time) == .music, "the time never gets a bubble")
     }
 
-    static func news() {
-        func told(_ old: Snapshot, _ new: Snapshot) -> LiveActivity? { LiveCenter.news(from: old, to: new) }
-        let quiet = Snapshot(isPluggedIn: false, percent: 60, output: "MacBook Speakers")
+    static let speakers = "MacBook Speakers"
+    static func battery(_ percent: Int?, plugged: Bool = false, charging: Bool = false, saves: Bool = false) -> PowerState {
+        PowerState(percent: percent, isCharging: charging, isPluggedIn: plugged, isLowPower: saves)
+    }
+
+    static func moments() {
+        func told(_ old: Snapshot, _ new: Snapshot) -> LiveMoment? { LiveCenter.moment(from: old, to: new) }
+        let quiet = Snapshot(power: battery(60), output: speakers, volume: 0.5)
         func with(_ change: (inout Snapshot) -> Void) -> Snapshot { var new = quiet; change(&new); return new }
         precondition(told(quiet, quiet) == nil)
-        precondition(told(quiet, with { $0.isPluggedIn = true }) == .power)
-        precondition(told(quiet, with { $0.percent = 59 }) == nil, "every percent would be a nuisance")
-        precondition(told(with { $0.percent = 21 }, with { $0.percent = 20 }) == .power && told(with { $0.percent = 20 }, with { $0.percent = 19 }) == nil, "once, when it gets low")
-        precondition(told(Snapshot(output: "a"), Snapshot(isPluggedIn: false, output: "a")) == nil, "a Mac without a battery")
-        precondition(told(quiet, with { ($0.output, $0.isBuiltIn) = ("AirPods Pro", false) }) == .sound)
+        let charging = battery(60, plugged: true, charging: true)
+        precondition(told(quiet, with { $0.power = charging }) == .charging(charging) && told(with { $0.power = charging }, quiet) == .unplugged(battery(60)))
+        precondition(told(quiet, with { $0.power.percent = 59 }) == nil, "every percent would be a nuisance")
+        for level in [20, 10, 5] {
+            precondition(told(with { $0.power.percent = level + 1 }, with { $0.power.percent = level }) == .low(level) && told(with { $0.power.percent = level }, with { $0.power.percent = level - 1 }) == nil, "once, when it gets low")
+        }
+        precondition(told(with { $0.power = battery(15, plugged: true, charging: true) }, with { $0.power = battery(20, plugged: true, charging: true) }) == nil)
+        precondition(told(with { $0.power = battery(99, plugged: true, charging: true) }, with { $0.power = battery(100, plugged: true) }) == .charged)
+        precondition(told(quiet, with { $0.power.isLowPower = true }) == .saving(true, percent: 60) && told(with { $0.power.isLowPower = true }, quiet) == .saving(false, percent: 60))
+        precondition(told(Snapshot(power: battery(nil, plugged: true)), Snapshot(power: battery(nil))) == nil, "a Mac without a battery")
+        precondition(told(quiet, with { ($0.output, $0.isBuiltIn, $0.volume) = ("AirPods Pro", false, 0.3) }) == .output("AirPods Pro"), "and not their volume")
         precondition(told(with { ($0.output, $0.isBuiltIn) = ("AirPods Pro", false) }, quiet) == nil, "taking them off is no news")
         precondition(told(with { $0.output = "" }, with { ($0.output, $0.isBuiltIn) = ("AirPods Pro", false) }) == nil, "the first look at what was there already")
+        precondition(told(quiet, with { $0.volume = 0.55 }) == .volume(0.55, isMuted: false) && told(quiet, with { $0.isMuted = true }) == .volume(0.5, isMuted: true))
+        precondition(told(with { $0.volume = nil }, quiet) == nil)
+        precondition(told(with { $0.timer = .active }, with { ($0.timer, $0.timerMinutes) = (.done, 25) }) == .timer(minutes: 25))
         let playing = with { ($0.track, $0.isPlaying) = (song, true) }, paused = with { $0.track = song }
-        precondition(told(quiet, playing) == .music && told(playing, with { ($0.track, $0.isPlaying) = (other, true) }) == .music)
+        precondition(told(quiet, playing) == .song(title: song.title, artist: song.artist) && told(playing, with { ($0.track, $0.isPlaying) = (other, true) })?.kind == .song)
         precondition(told(paused, playing) == nil && told(playing, paused) == nil, "pausing and going on is the user's own doing")
+    }
+
+    /// It always ends, and it always goes back to what was there before.
+    static func queue() {
+        let center = LiveCenter(), charging = battery(60, plugged: true, charging: true)
+        center.take(Snapshot(track: song, isPlaying: true, power: battery(60)))
+        center.tell(.charging(charging))
+        let first = center.shown!
+        precondition(first.moment == .charging(charging) && center.main == .music)
+        // A moment later macOS knows how long it takes. The animation goes on.
+        var known = charging; known.minutes = 70
+        center.take(Snapshot(track: song, isPlaying: true, power: known))
+        center.take(Snapshot(track: song, isPlaying: true, power: known, output: "x"))
+        precondition(center.shown == nil || center.shown!.id == first.id && center.shown!.start == first.start)
+        // Something else waits, but not as long as it would have been alone.
+        let begin = Date()
+        center.tell(.disk(URL(fileURLWithPath: "/Volumes/Backup"), isThere: true))
+        precondition(center.shown?.id == first.id, "it is not cut off at once")
+        wait(3) { center.shown?.moment.kind == .disk }
+        precondition(center.shown?.moment.kind == .disk && -begin.timeIntervalSinceNow < LiveCenter.least + 0.3, "after \(-begin.timeIntervalSinceNow) s")
+        // The volume is an answer. It comes at once, and goes on as one.
+        center.tell(.volume(0.4, isMuted: false))
+        let loud = center.shown!
+        for step in 1...5 { wait(0.05); center.tell(.volume(0.4 + Double(step) / 20, isMuted: false)) }
+        precondition(center.shown?.id == loud.id && center.shown?.moment == .volume(0.65, isMuted: false), "one bar that grows")
+        wait(1.3)
+        precondition(center.shown != nil, "as long after the last change as after a single one")
+        wait(1) { center.shown == nil }
+        precondition(center.shown == nil && center.main == .music, "and then back to the song")
+        // Held for a click.
+        let file = URL(fileURLWithPath: "/tmp/a.zip")
+        precondition(!center.hold(true), "nothing to click")
+        center.tell(.download(file))
+        precondition(center.hold(true) && center.isHeld && center.takeAction() == nil, "a click meant for what was there before")
+        precondition(center.takeAction(at: Date().addingTimeInterval(1)) == .reveal(file) && center.shown == nil && !center.isHeld)
+        for index in 1...9 { center.tell(index % 2 == 0 ? .online(true) : .microphone(true, app: nil)); center.tell(.disk(file, isThere: false)) }
+        center.endMoments()
+        precondition(center.shown == nil)
+        wait(0.1)
+        precondition(center.shown == nil, "nothing is left waiting")
+    }
+
+    static func sources() {
+        precondition(MomentSources.download("/tmp/Holiday.zip")?.lastPathComponent == "Holiday.zip" && MomentSources.download("/tmp/Holiday.zip.crdownload") == nil && MomentSources.download("") == nil)
+        precondition(!MomentSources.deservesGreeting(away: 600) && MomentSources.deservesGreeting(away: 7200))
+        precondition(KeyboardLanguage(code: "he", layout: "Hebrew").name == "עברית" && KeyboardLanguage(code: "he", layout: "Hebrew").letter == "ע" && KeyboardLanguage.english.name == "English")
+        precondition(KeyboardLanguage(code: "", layout: "Dvorak").name == "Dvorak" && KeyboardLanguage.current != nil)
+        let source = MomentSources()
+        var heard: [LiveMoment] = []
+        let sink = source.happened.sink { heard.append($0) }
+        // From one network to the next.
+        source.lookAtNetwork(false); wait(0.3); source.lookAtNetwork(true); wait(MomentSources.patience + 0.3)
+        precondition(heard.isEmpty, "a gap is no news")
+        source.lookAtNetwork(false); wait(MomentSources.patience + 0.3)
+        precondition(heard == [.online(false)])
+        source.lookAtNetwork(true); source.lookAtNetwork(true)
+        precondition(heard == [.online(false), .online(true)])
+        // The real way: what a browser sends when it is done.
+        source.start()
+        let name = "BetterDock test \(getpid()).zip"
+        DistributedNotificationCenter.default().postNotificationName(.init("com.apple.DownloadFileFinished"), object: "/tmp/" + name, userInfo: nil, deliverImmediately: true)
+        wait(3) { heard.count > 2 }
+        precondition(heard.last == .download(URL(fileURLWithPath: "/tmp/" + name)), "\(heard)")
+        source.stop(); sink.cancel()
+    }
+
+    /// Nothing is drawn any more once a moment has come to rest.
+    static func clock() {
+        let start = Date(), end = start.addingTimeInterval(2), schedule = MomentSchedule(start: start, end: end)
+        let all = Array(schedule.entries(from: start, mode: .normal))
+        precondition(all.count <= 122 && all.last == end && zip(all, all.dropFirst()).allSatisfy { $0 < $1 })
+        precondition(Array(schedule.entries(from: end.addingTimeInterval(5), mode: .normal)) == [end])
+        for bounce in [0.2, 0.5, 0.6] { precondition(MomentMotion.spring(0, bounce: bounce) == 0 && abs(MomentMotion.spring(60, bounce: bounce) - 1) < 0.0001) }
+        for kind in LiveMoment.Kind.allCases { precondition(kind.sample.kind == kind && kind.sample.motion <= kind.sample.length, "\(kind)") }
+    }
+
+    /// Draws all of them, in all forms and at all times.
+    static func words() {
+        let all = LiveMoment.Kind.allCases.map(\.sample) + [.charged, .low(10), .saving(true, percent: 30), .saving(false, percent: 30), .unplugged(battery(50)), .online(false), .microphone(false, app: nil), .disk(URL(fileURLWithPath: "/Volumes/A"), isThere: false), .welcome(hour: 2), .welcome(hour: 20)]
+        for moment in all {
+            precondition(!moment.title.isEmpty && !moment.word.isEmpty || moment.kind == .volume, "\(moment)")
+            for form in [CardForm.wide, .narrow, .tall] {
+                let size = CardSize.size(.live, form, side: 47)
+                for time in [0, 0.3, 0.9, 60] {
+                    MomentSamples.time = time
+                    let host = NSHostingView(rootView: MomentFace(shown: .init(id: 1, moment: moment, start: Date()), side: 47, form: form).frame(width: size.width, height: size.height))
+                    host.frame = CGRect(origin: .zero, size: size)
+                    let image = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+                    host.cacheDisplay(in: host.bounds, to: image)
+                    if time == 60 { precondition(isInside(image), "\(moment) in \(form) touches the edge") }
+                }
+            }
+        }
+        MomentSamples.time = nil
+    }
+
+    /// Nothing may be cut off above or below.
+    static func isInside(_ image: NSBitmapImageRep) -> Bool {
+        var seen = false
+        for x in 0..<image.pixelsWide {
+            for y in [0, image.pixelsHigh - 1] where (image.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.1 { return false }
+            if !seen { seen = (0..<image.pixelsHigh).contains { (image.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.3 } }
+        }
+        return seen
     }
 
     static func turning() {
@@ -65,18 +188,20 @@ import SwiftUI
         precondition(center.main == .timer)
         center.take(Snapshot(track: song, isPlaying: true))
         precondition(center.main == .music, "what was chosen is over")
-        precondition(center.news == nil, "no news while nobody can see it")
+        precondition(center.shown == nil, "no news while nobody can see it")
     }
 
     static func home(_ edge: DockEdge, _ pill: CGRect, _ barEdge: CGFloat, _ screen: CGRect, _ hide: @escaping (Bool) -> Void = { _ in }) -> LiveStage.Home {
         .init(pill: pill, barEdge: barEdge, edge: edge, screen: screen, hide: hide)
     }
 
+    static func moment(_ moment: LiveMoment) -> LiveContent { .news(.init(id: 7, moment: moment, start: Date())) }
+
     static func places() {
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 949), pill = CGRect(x: 900, y: 18, width: 137, height: 50)
         precondition(LiveContent.stack(.time, [.time]) == [.open(.time, isAlone: true)])
         precondition(LiveContent.stack(.timer, [.music, .timer, .time]).map(\.activity) == [.timer, .music, .time], "what the small card shows is next to the bar")
-        for contents in [LiveContent.biggest, LiveContent.stack(.time, [.time]), [.news(.power)]] {
+        for contents in [LiveContent.biggest, LiveContent.stack(.time, [.time]), [moment(.charged)]] {
             for (edge, pill, barEdge) in [(DockEdge.bottom, pill, CGFloat(78)), (.bottom, pill.offsetBy(dx: 470, dy: 0), 78), (.bottom, pill.offsetBy(dx: -890, dy: 0), 78),
                                           (.left, CGRect(x: 12, y: 800, width: 50, height: 85), 78), (.left, CGRect(x: 12, y: 30, width: 50, height: 85), 78),
                                           (.right, CGRect(x: 1450, y: 400, width: 50, height: 85), 1434)] {
@@ -108,9 +233,10 @@ import SwiftUI
         stage.close()
         precondition(stage.isVisible && stage.contents.isEmpty, "still on its way back")
         wait(0.06)
-        stage.show([.news(.music)], from: home)
+        let news = moment(.song(title: "a", artist: "b"))
+        stage.show([news], from: home)
         wait(1)
-        precondition(stage.isVisible && isHidden && stage.contents == [.news(.music)], "opened again on the way back, it stays")
+        precondition(stage.isVisible && isHidden && stage.contents == [news], "opened again on the way back, it stays")
         // Also when it is almost back and the small card can be seen again.
         stage.close(); wait(0.22); stage.show(three, from: home); wait(1)
         precondition(stage.isVisible && isHidden)
@@ -159,5 +285,29 @@ import SwiftUI
             precondition(!control.isVisible && !isHidden, "round \(round): it must close without the pointer")
             LiveCenter.shared.pretend([.music, .timer, .time])
         }
+    }
+
+    /// A moment in the small card: pointing at it keeps it, and a click does what it says.
+    static func clicks() {
+        let center = LiveCenter.shared, control = LiveControl { _ in home(.bottom, pill, -8922, far) }, bar = BarView(frame: .zero), file = URL(fileURLWithPath: "/tmp/a.zip")
+        var done: [LiveMoment.Action] = []
+        control.act = { done.append($0) }
+        control.pointer = { CGPoint(x: -8990, y: -8300) }
+        WidgetOptions.shared.growsForMoments = false
+        center.play(.download(file)); wait(0.5)
+        precondition(!control.isVisible, "it plays in the card")
+        control.pointerEntered(bar); wait(0.4)
+        precondition(center.isHeld && !control.isVisible, "nothing grows over what can be clicked")
+        control.pointerLeft(); control.pointerEntered(bar); control.click(bar)
+        precondition(done == [.reveal(file)] && center.shown == nil && !control.isVisible)
+        control.click(bar); wait(0.1)
+        precondition(control.isVisible && done.count == 1, "the next click opens it as ever")
+        control.close(animated: false)
+        WidgetOptions.shared.growsForMoments = true
+        center.play(.charged); wait(0.3)
+        precondition(control.isVisible, "grown out of the bar")
+        center.endMoments(); wait(2) { !control.isVisible }
+        precondition(!control.isVisible)
+        WidgetOptions.shared.growsForMoments = false
     }
 }

@@ -28,7 +28,7 @@ final class LiveControl {
     init(home: @escaping (BarView?) -> LiveStage.Home?) {
         self.home = home
         stage.onScroll = { [weak self] in self?.scroll($0) }
-        center.$news.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] in self?.tell($0) }.store(in: &sinks)
+        center.$shown.removeDuplicates { $0?.id == $1?.id }.receive(on: DispatchQueue.main).sink { [weak self] in self?.tell($0) }.store(in: &sinks)
         // Something began or ended while it is open.
         center.$activities.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in if self?.isOpen == true { self?.open() } }.store(in: &sinks)
     }
@@ -39,17 +39,31 @@ final class LiveControl {
 
     func pointerEntered(_ bar: BarView) {
         self.bar = bar
+        // It can be clicked, so it stays and nothing grows over it.
+        if !isOpen, stage.contents.isEmpty, center.hold(true) { return }
         if !isOpen { after(Self.rest) { [weak self] in self?.open() } }
     }
 
     /// Before it has opened. Afterwards `look` decides.
-    func pointerLeft() { if !isOpen { wait?.cancel() } }
+    func pointerLeft() {
+        if !isOpen { wait?.cancel() }
+        if center.isHeld { _ = center.hold(false) }
+    }
 
     /// Opens at once.
     func click(_ bar: BarView) {
         self.bar = bar
         wait?.cancel()
+        if stage.contents.isEmpty, let action = center.takeAction() { return act(action) }
         open()
+    }
+
+    /// Replaced in tests.
+    var act: (LiveMoment.Action) -> Void = {
+        switch $0 {
+        case .reveal(let file): NSWorkspace.shared.activateFileViewerSelecting([file])
+        case .open(let place): NSWorkspace.shared.open(place)
+        }
     }
 
     /// Two fingers on the card turn to what else goes on, one step for each movement.
@@ -80,17 +94,17 @@ final class LiveControl {
 
     private func open() {
         guard let home = home(bar) ?? home(nil) else { return }
-        center.endNews()
+        center.endMoments()
         still = isOpen ? pointer() : nil
         stage.show(LiveContent.stack(center.main, center.activities), from: home)
         beginWatching()
     }
 
-    private func tell(_ news: LiveActivity?) {
-        if let news {
-            guard !isOpen, let home = home(nil) else { return }
+    private func tell(_ shown: LiveCenter.Shown?) {
+        if let shown {
+            guard WidgetOptions.shared.growsForMoments, !isOpen, let home = home(nil) else { return }
             wait?.cancel()
-            stage.show([.news(news)], from: home)
+            stage.show([.news(shown)], from: home)
             beginWatching()
         } else if !isOpen, !stage.contents.isEmpty { close() }
     }
@@ -113,8 +127,8 @@ final class LiveControl {
         let point = pointer()
         if !isOpen {
             // Whoever points at the news wants to know more.
-            guard stage.isOnShape(point), case .news(let item) = stage.contents.first else { leftAt = nil; return }
-            if let since = leftAt { if now - since >= Self.rest { center.turn(to: item); open() } } else { leftAt = now }
+            guard stage.isOnShape(point), case .news(let shown) = stage.contents.first else { leftAt = nil; return }
+            if let since = leftAt { if now - since >= Self.rest { if let item = shown.moment.activity { center.turn(to: item) }; open() } } else { leftAt = now }
             return
         }
         // Held down, it may be dragging something of ours.

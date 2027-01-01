@@ -5,8 +5,10 @@
 <p align="center"><sub>Free and open source · macOS 14 or later · Apple silicon</sub></p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dock-dark.png">
-  <img src="docs/images/dock.png" alt="A Dock with a live card, four switches and the previews of three browser windows above one icon">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/dock-dark.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/dock.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dock-dark.gif">
+  <img src="docs/images/dock.gif" alt="The pointer moves along the Dock and window previews follow it: three browser windows, a music player with a pause button, two notes. Then the charger is connected and a battery fills up in the live card">
 </picture>
 
 BetterDock starts with the apps, folders and size from your own Dock, and takes its place while it runs. Quit it and Apple’s Dock is back as it was.
@@ -52,18 +54,37 @@ Eight ways into the Dock and back, shown here a little slower than they are. You
   <img src="docs/images/widgets.png" alt="A Dock with widgets as glass cards: the live card grown into a music player, Now Playing, a clock, four switches and the weather">
 </picture>
 
-Widgets aren’t icons here. They are glass cards in the Dock that show what you need and have buttons of their own.
+Widgets aren’t icons here. They are glass cards in the Dock that show what you need and have buttons of their own. None is there until you add it.
 
 ### Live, a Dynamic Island for the Dock
 
 <p align="center">
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/widgets.png">
-  <img src="docs/images/live.gif" width="640" alt="A song starts and the live card grows out of the Dock. Pointing at it opens a stack with the player, a timer and the day, then everything slips back into the Dock">
+  <img src="docs/images/live.gif" width="640" alt="A song starts in the live card. Pointing at the card opens a stack with the player, a timer and the day, then everything slips back into the Dock">
 </picture>
 </p>
 
-It sits in the Dock without a frame and shows the time, your song or your timer, and two things at once if there are two. When something happens, such as a new song, the charger or your headphones, it grows out of the Dock for a moment. Point at it for a stack with everything that’s going on and all the controls. A paused song stays there until you quit the player. Your icons never move.
+It sits in the Dock without a frame and shows the time, your song or your timer, and two things at once if there are two. Point at it and it grows out of the Dock into a stack with everything that’s going on and all the controls. A paused song stays there until you quit the player. Your icons never move.
+
+### It shows what just happened
+
+<p align="center">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/widgets.png">
+  <img src="docs/images/moments.gif" width="700" alt="The live card plays short animations: a battery that fills up when the charger is connected, AirPods, a new song, a finished download, the keyboard language and the volume. After each it goes back to the time or the song">
+</picture>
+</p>
+
+Plug in the charger and a little battery fills up, sparks and tells you how long it will take. A few seconds later the card is back to what it showed before. The same goes for:
+
+- **Power:** unplugged, low, full, and Low Power Mode
+- **Sound:** the volume, headphones and speakers, and which app uses the microphone
+- **Files:** a download that is done, with a click to show it in Finder, and disks that come and go
+- **Keyboard language:** a key that turns over to the next one
+- **Internet** that is gone or back, a **timer** that is over, a **new song**, and a greeting when you return to your Mac
+
+Each has its own switch in the settings, and a click there plays it in the Dock. If you like it bigger, let them grow out of the Dock instead. macOS announces all of this by itself, so BetterDock never has to keep checking.
 
 ### And the others
 
@@ -77,7 +98,7 @@ It sits in the Dock without a frame and shows the time, your song or your timer,
 - **Shortcuts:** four of your shortcuts, one click each.
 - **Clock, Calendar, Weather, Battery, Timer, Activity and Note.** A click on a card opens more.
 
-If the Dock gets too long for the screen, the cards become shorter before the icons become smaller. None is there until you add it.
+If the Dock gets too long for the screen, the cards become shorter before the icons become smaller.
 
 ## Folders and all your apps
 
@@ -146,7 +167,7 @@ Apps you allowed before updating keep their access. On macOS 27.0 to 27.2 the pa
 
 ## Privacy
 
-Your windows, files and events never leave your Mac. BetterDock collects nothing, and there is no account. Three widgets use the internet, and only after you add them:
+Your windows, files and events never leave your Mac. The live card sees that an app uses the microphone, but never what you say, and it reads the names of finished downloads only to show them to you. BetterDock collects nothing, and there is no account. Three widgets use the internet, and only after you add them:
 
 | Widget | When | What |
 | --- | --- | --- |
@@ -172,6 +193,10 @@ Keep the Applications folder in the Dock and let it open as **Apps** under **Fol
 ### What does BetterDock change on my Mac?
 
 It hides Apple’s Dock while it runs and brings it back when you quit. If BetterDock crashes, a small helper does that. One switch goes further: **Fill windows instantly** turns off a macOS animation for all windows, also after BetterDock quits. It’s off until you click it.
+
+### Is there a Dynamic Island for the Mac?
+
+The live card comes close. It lives in the Dock instead of around the camera, so it works on every Mac and on external displays too.
 
 ### What can’t it do?
 

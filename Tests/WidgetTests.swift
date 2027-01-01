@@ -205,7 +205,7 @@ import AppKit
         options.place = WeatherPlace(name: "Lisbon", region: "", latitude: 1, longitude: 2)
         let again = WidgetOptions(store: store)
         precondition(again.zones.isEmpty && again.timerSound == "Ping" && again.place == options.place)
-        precondition(options.controls == CardControl.standard && options.showsNews && !options.hasHands)
+        precondition(options.controls == CardControl.standard && options.showsMoments && !options.growsForMoments && options.mutedMoments.isEmpty && !options.hasHands)
         options.setControl(.lock, at: 1)
         precondition(options.controls == [.dark, .lock, .awake, .desktop] && WidgetOptions(store: store).controls == options.controls)
         options.setControl(.dark, at: 3)

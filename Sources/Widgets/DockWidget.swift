@@ -40,7 +40,7 @@ enum DockWidget: String, Codable, CaseIterable, Identifiable {
     /// One line for the gallery.
     var summary: String {
         switch self {
-        case .live: "Grows when something happens"
+        case .live: "Music, time and what just happened"
         case .clock: "Time and date, and other cities"
         case .calendar: "This week, the month and your events"
         case .weather: "Now and the next days in your city"
