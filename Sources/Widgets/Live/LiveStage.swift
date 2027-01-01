@@ -159,6 +159,8 @@ private final class StageView: NSView {
             let island = islands[item.content.activity] ?? {
                 let island = Island(in: self)
                 island.place(pill, radius: min(pill.width, pill.height) / 2)
+                // The small card has no frame, so the shape comes out of nothing.
+                if !reducesMotion { island.appear() }
                 islands[item.content.activity] = island
                 return island
             }()
@@ -186,6 +188,7 @@ private final class Island {
     private var content: LiveContent?
     /// Counts the moves, so that only the last one's end counts.
     private var move = 0
+    private var isNew = false
 
     init(in view: NSView) {
         shape.wantsLayer = true
@@ -213,6 +216,11 @@ private final class Island {
         CATransaction.commit()
     }
 
+    func appear() {
+        isNew = true
+        fade(shape, from: 0, to: 1, delay: 0, 0.09)
+    }
+
     func shift(by offset: CGSize) { place(shape.frame.offsetBy(dx: offset.width, dy: offset.height), radius: shape.layer?.cornerRadius ?? 0) }
 
     private func remove() {
@@ -221,7 +229,8 @@ private final class Island {
     }
 
     func grow(to frame: CGRect, _ new: LiveContent, delay: TimeInterval, _ reducesMotion: Bool) {
-        for layer in [shape.layer!, shadow] { layer.removeAnimation(forKey: "fade"); set(1, of: layer) }
+        for layer in [shape.layer!, shadow] { if !isNew { layer.removeAnimation(forKey: "fade") }; set(1, of: layer) }
+        isNew = false
         travel(to: frame, radius: new.radius, isGrowing: true, delay: delay, reducesMotion) {}
         setShadow(0.42)
         guard new != content else { return }

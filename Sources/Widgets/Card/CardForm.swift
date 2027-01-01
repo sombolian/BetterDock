@@ -16,13 +16,12 @@ enum CardSize {
     static let side = 0.94
     /// Between two cards, in shares of an icon.
     static let gap = 0.2
-    static func radius(_ widget: DockWidget) -> CGFloat { widget == .live ? 0.5 : radius }
     static let radius = 0.22
 
     /// The side that depends on the contents.
     static func length(_ widget: DockWidget, _ form: CardForm) -> CGFloat {
         let (wide, narrow, tall): (CGFloat, CGFloat, CGFloat) = switch widget {
-        case .live: (2.95, 2.05, 1.7)
+        case .live: (2.75, 2.1, 1.75)
         case .clock: (1.72, 1.5, 0.84)
         case .calendar: (2.98, 1, 1)
         case .weather: (3.05, 1.62, 1.12)

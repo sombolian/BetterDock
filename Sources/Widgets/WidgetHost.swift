@@ -38,7 +38,7 @@ final class WidgetHost: NSView {
     override func resizeSubviews(withOldSize oldSize: NSSize) {
         host.frame = bounds
         veil.frame = bounds
-        veil.layer?.cornerRadius = (look.form == .tall ? bounds.width : bounds.height) * CardSize.radius(widget)
+        veil.layer?.cornerRadius = (look.form == .tall ? bounds.width : bounds.height) * CardSize.radius
     }
 
     /// The size changes at once and only the place is animated: drawing a widget anew in
@@ -59,7 +59,16 @@ final class WidgetHost: NSView {
     }
 
     /// Something else stands for it at the moment. Its sources go on.
-    var isGhost = false { didSet { if isGhost != oldValue { alphaValue = isGhost ? 0 : 1 } } }
+    var isGhost = false {
+        didSet {
+            guard isGhost != oldValue else { return }
+            NSAnimationContext.runAnimationGroup {
+                // It is there at once when it is needed again: the shape fades on top of it.
+                $0.duration = isGhost ? 0.1 : 0
+                animator().alphaValue = isGhost ? 0 : 1
+            }
+        }
+    }
 
     // MARK: Pointer
 

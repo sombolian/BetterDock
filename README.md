@@ -63,7 +63,7 @@ Widgets aren’t icons here. They are glass cards in the Dock that show what you
 </picture>
 </p>
 
-A small dark card that shows the time, your song or your timer, and two things at once if there are two. When something happens, such as a new song, the charger or your headphones, it grows out of the Dock for a moment. Point at it for a stack with everything that’s going on and all the controls. A paused song stays there until you quit the player. Your icons never move.
+It sits in the Dock without a frame and shows the time, your song or your timer, and two things at once if there are two. When something happens, such as a new song, the charger or your headphones, it grows out of the Dock for a moment. Point at it for a stack with everything that’s going on and all the controls. A paused song stays there until you quit the player. Your icons never move.
 
 ### And the others
 
