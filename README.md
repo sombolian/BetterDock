@@ -51,10 +51,16 @@ Eight ways into the Dock and back, shown here a little slower than they are. You
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/widgets-dark.png">
-  <img src="docs/images/widgets.png" alt="A Dock with widgets: the live card grown into a music player, Now Playing, a clock, four round buttons and the weather">
+  <img src="docs/images/widgets.png" alt="A Dock with widgets: the live card grown into a music player, Now Playing, a clock, a pill of buttons and the weather">
 </picture>
 
-Widgets aren’t icons here, and there are no boxes around them. They stand in the glass of the Dock, show what you need and have buttons of their own. The live card is there from the start, the others once you add them.
+Widgets aren’t icons here. They stand in the glass of the Dock as tall as your icons and with the same space between them, show what you need and have buttons of their own. The live card is there from the start, the others once you add them.
+
+There are three styles. Right-click a widget and choose **Widget Style**:
+
+- **Control Center:** free text and a pill of buttons, as in the pictures
+- **Tiles:** solid tiles with the corners of your icons
+- **One Live Widget:** only the time or your song. Point at it for everything else.
 
 ### Live, a Dynamic Island for the Dock
 
@@ -65,7 +71,7 @@ Widgets aren’t icons here, and there are no boxes around them. They stand in t
 </picture>
 </p>
 
-It shows the time and the battery, your song or your timer, and two things at once if there are two. Timers you ask Siri for or start in Apple’s Clock are there too. Point at it and it grows out of the Dock into a stack with everything that’s going on and all the controls. A paused song stays there until you quit the player. Your icons never move.
+It shows the time, your song or your timer, and two things at once if there are two. It is only as wide as what it shows. Timers you ask Siri for or start in Apple’s Clock are there too. Point at it and it grows out of the Dock into a stack with everything that’s going on and all the controls. A paused song stays there until you quit the player.
 
 ### It shows what just happened
 
@@ -94,8 +100,8 @@ Each has its own switch in the settings, and a click there plays it in the Dock.
 </picture>
 
 - **Now Playing:** pause and skip in Music or Spotify, right in the Dock. Scroll on it for the volume.
-- **Controls:** four round buttons of your choice, such as Dark Mode, Mute, Keep Awake or Show Desktop.
-- **Activity:** how busy your Mac is, as a number and a row of columns that move along.
+- **Controls:** four buttons of your choice in one row, such as Dark Mode, Mute, Keep Awake or Show Desktop. In a full Dock it’s the first three, never smaller ones.
+- **Activity:** how busy your Mac is, as a small round gauge. Processor or memory.
 - **Shortcuts:** four of your shortcuts, one click each.
 - **Clock, Calendar, Weather, Battery, Timer and Note.** A click on a widget opens more.
 

@@ -8,19 +8,19 @@ struct ShortcutsTile: View {
 
     var body: some View {
         let names = library.onCard
-        CardPlate { size, side in
+        CardPlate(isBare: !names.isEmpty) { size, side in
             if names.isEmpty {
                 Text(library.names == nil ? "Shortcuts" : "No shortcuts yet").font(.system(size: side * 0.18, weight: .medium)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center).minimumScaleFactor(0.7).padding(side * 0.1)
             } else {
                 ZStack(alignment: .topLeading) {
-                    ForEach(Array(zip(CardButton.all(.shortcuts, look.form, in: size), names)), id: \.1) { button, name in
+                    ForEach(Array(zip(CardButton.all(.shortcuts, look.form, look.style, in: size), names)), id: \.1) { button, name in
                         CardKey(button: button, plate: .capsule, tint: library.running.contains(name) ? .accentColor : nil) {
                             HStack(spacing: side * 0.04) {
                                 if library.failed.contains(name) { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Paint.orange) }
                                 Text(name).lineLimit(1)
                             }
-                            .font(.system(size: side * (look.form == .tall ? 0.14 : 0.18), weight: .medium)).padding(.horizontal, side * 0.07)
+                            .font(.system(size: side * (look.form == .tall ? 0.14 : look.hasTiles ? 0.2 : 0.18), weight: .medium)).padding(.horizontal, side * 0.07)
                         }
                     }
                 }

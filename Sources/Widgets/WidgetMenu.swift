@@ -14,6 +14,7 @@ extension DockController {
         let items = WidgetMenu.items(for: widget)
         items.forEach(menu.addItem)
         if !items.isEmpty { menu.addItem(.separator()) }
+        menu.addItem(WidgetMenu.styles(preferences))
         menu.addItem(ActionItem("Edit “\(widget.title)”…") { [weak self] in self?.edit(widget) })
         menu.addItem(ActionItem(AppleMenuText.remove.text) { [weak self] in self?.remove(tile) })
     }
@@ -25,6 +26,14 @@ extension DockController {
 }
 
 enum WidgetMenu {
+    /// How all widgets look.
+    static func styles(_ preferences: DockPreferences) -> NSMenuItem {
+        let item = NSMenuItem(title: "Widget Style", action: nil, keyEquivalent: ""), menu = NSMenu()
+        for style in WidgetStyle.allCases { menu.addItem(ActionItem(style.title, isOn: preferences.widgetStyle == style) { preferences.choose(style) }) }
+        item.submenu = menu
+        return item
+    }
+
     static func items(for widget: DockWidget, options: WidgetOptions = .shared) -> [NSMenuItem] {
         switch widget {
         case .live:

@@ -15,7 +15,7 @@ struct MomentFace: View {
             if form == .tall {
                 VStack(spacing: side * 0.1) { picture(time); words(time, .center) }
             } else {
-                HStack(spacing: side * 0.17) { picture(time); words(time, .leading) }
+                HStack(spacing: side * (form == .narrow ? 0.05 : 0.17)) { picture(time); words(time, .leading) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -37,7 +37,7 @@ struct MomentFace: View {
                     if let percent = moment.percent {
                         Text("\(counted(percent, time))%").font(.system(size: side * (form == .tall ? 0.3 : 0.35), weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize()
                     } else {
-                        FadingLine(text: form == .wide ? moment.title : short, size: side * 0.245, weight: .semibold, room: room, squeeze: form == .wide ? 1.16 : 1.28)
+                        FadingLine(text: form == .wide ? moment.title : Self.whole(short, size: side * 0.245, room: room * 1.28), size: side * 0.245, weight: .semibold, room: room, squeeze: form == .wide ? 1.16 : 1.28)
                     }
                 }
                 .opacity(first).offset(y: side * 0.12 * (1 - first))
@@ -51,6 +51,14 @@ struct MomentFace: View {
     private func counted(_ percent: Int, _ time: Double) -> Int {
         guard case .charging = moment else { return percent }
         return Int((Double(percent) * MomentMotion.out(MomentMotion.part(time, from: 0.18, for: 0.95))).rounded())
+    }
+
+    /// As many whole words as there is room for. Half a letter of the next one says nothing.
+    static func whole(_ text: String, size: CGFloat, room: CGFloat) -> String {
+        var words = text.split(separator: " ")
+        func width() -> CGFloat { (words.joined(separator: " ") as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .semibold)]).width }
+        while words.count > 1, width() > room { words.removeLast() }
+        return words.isEmpty ? text : words.joined(separator: " ")
     }
 
     /// Where a word more would not fit.

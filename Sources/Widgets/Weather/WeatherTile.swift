@@ -9,7 +9,7 @@ struct WeatherTile: View {
 
     var body: some View {
         let moment = center.report?.moment(at: ticker.now)
-        CardPlate { _, side in
+        CardPlate(fill: sky(moment)) { _, side in
             // No number until there is a real one.
             let symbol = SkySymbol(code: moment?.code ?? 2, isDay: moment?.isDay ?? true)
             let degrees = moment.map { Temperature.text($0.temperature, fahrenheit: options.usesFahrenheit) }
@@ -25,10 +25,16 @@ struct WeatherTile: View {
                     if let degrees { Text(degrees).font(.system(size: side * 0.42, weight: .semibold)).monospacedDigit().fixedSize() }
                     if look.form == .wide { words(moment, side) }
                 }
-                .padding(.horizontal, side * 0.05)
+                .padding(.horizontal, side * (look.hasTiles ? 0.12 : 0.05))
             }
         }
         .modifier(Loads(isOn: !isInGallery, center: center))
+    }
+
+    /// The colours of Apple's weather: blue, grey under clouds, and dark at night.
+    private func sky(_ moment: WeatherReport.Moment?) -> [Color] {
+        guard moment?.isDay != false else { return [Color(rgb: 0x1C2B55), Color(rgb: 0x0F1733)] }
+        return (moment?.code ?? 0) <= 2 ? [Color(rgb: 0x3B8FE0), Color(rgb: 0x5AAEEE)] : [Color(rgb: 0x5B7088), Color(rgb: 0x7F93A8)]
     }
 
     @ViewBuilder private func words(_ moment: WeatherReport.Moment?, _ side: CGFloat) -> some View {

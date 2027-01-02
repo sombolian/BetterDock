@@ -6,31 +6,35 @@ enum LiveContent: Equatable {
     case news(LiveCenter.Shown)
     /// For as long as the pointer is on it. Smaller in a stack with others.
     case open(LiveActivity, isAlone: Bool)
+    /// The time with everything that has no place of its own in the bar.
+    case hub
 
-    var activity: LiveActivity { switch self { case .news: .moment; case .open(let activity, _): activity } }
+    var activity: LiveActivity { switch self { case .news: .moment; case .open(let activity, _): activity; case .hub: .time } }
 
     /// One for everything that goes on, the one the small card shows next to the bar.
-    static func stack(_ main: LiveActivity, _ activities: [LiveActivity]) -> [LiveContent] {
+    static func stack(_ main: LiveActivity, _ activities: [LiveActivity], hasHub: Bool = false) -> [LiveContent] {
         let all = [main] + activities.filter { $0 != main }
-        return all.map { .open($0, isAlone: all.count == 1) }
+        return all.map { hasHub && $0 == .time ? .hub : .open($0, isAlone: all.count == 1) }
     }
 
     /// A new percentage is no new thing.
     static func == (one: LiveContent, other: LiveContent) -> Bool {
         switch (one, other) {
         case (.news(let one), .news(let other)): one.id == other.id
+        case (.hub, .hub): true
         case (.open(let one, let isOneAlone), .open(let other, let isOtherAlone)): one == other && isOneAlone == isOtherAlone
         default: false
         }
     }
 
-    static let biggest = stack(.music, [.music, .timer, .clockTimer, .time])
+    static let biggest = stack(.music, [.music, .timer, .clockTimer, .time]), biggestWithHub = stack(.music, [.music, .timer, .clockTimer, .time], hasHub: true)
 
     var size: CGSize {
         switch self {
         case .news: CGSize(width: 312, height: 64)
         case .open(.music, _): CGSize(width: 364, height: 178)
         case .open(.timer, _), .open(.clockTimer, _): CGSize(width: 364, height: 98)
+        case .hub: CGSize(width: 364, height: 248)
         case .open(_, let isAlone): CGSize(width: 364, height: isAlone ? 172 : 88)
         }
     }
@@ -45,6 +49,7 @@ struct LiveStageView: View {
         Group {
             switch content {
             case .news(let shown): LiveNews(shown: shown)
+            case .hub: LiveHub()
             case .open(.music, _): LiveMusic()
             case .open(.timer, _): LiveTimer()
             case .open(.clockTimer, _): LiveClockTimer()

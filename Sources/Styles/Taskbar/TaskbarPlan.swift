@@ -19,7 +19,8 @@ struct TaskbarPlan {
         metrics = taskbar.metrics(options.iconSize)
         let scale = options.iconSize / taskbar.icon
         metrics.ownCard = (metrics.thickness - 8 * scale).rounded()
-        metrics.cardForm = .narrow
+        // Windows has no tiles there.
+        (metrics.cardForm, metrics.cardStyle) = (.narrow, .glass)
         let metrics = metrics
         // Windows' bar has no lines in it.
         let tiles = tiles.filter { $0.id != DockTiles.widgetsEnd }

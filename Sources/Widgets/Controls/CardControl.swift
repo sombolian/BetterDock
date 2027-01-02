@@ -45,6 +45,18 @@ enum CardControl: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// Something that is on or off, and not only done once.
+    var isSwitch: Bool { self == .dark || self == .mute || self == .awake }
+
+    func isOn(_ switches: SwitchStates, _ volume: VolumeMonitor) -> Bool {
+        switch self {
+        case .dark: switches.isDark
+        case .mute: volume.state.isMuted
+        case .awake: switches.isAwake
+        default: false
+        }
+    }
+
     /// False when macOS didn't take it. Then the panel opens, which names the keys.
     func perform() -> Bool {
         let switches = SwitchStates.shared

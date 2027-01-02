@@ -218,17 +218,17 @@ import SwiftUI
         precondition(WidgetStrip.moved(.timer, to: 99, in: all) == all && WidgetStrip.moved(.clock, to: -1, in: all) == all)
         precondition(WidgetStrip.moved(.notes, to: 0, in: all) == all, "one that is not there can't be moved")
         for widgets in [[DockWidget.clock], all, DockWidget.allCases] {
-            let row = WidgetStrip.Row(widgets, width: 460)
+            let row = WidgetStrip.Row(widgets, .tiles, width: 460)
             precondition(row.width <= 460 && row.side <= 44 && row.frames.count == widgets.count, "the row fits: \(row.width)")
             for (index, frame) in row.frames.enumerated() { precondition(row.index(at: (frame.lowerBound + frame.upperBound) / 2) == index) }
         }
         // Dragged a little to either side, a card stays put: wide ones don't jump over small ones.
-        let row = WidgetStrip.Row(all, width: 460)
+        let row = WidgetStrip.Row(all, .tiles, width: 460)
         for (index, widget) in all.enumerated() {
             let middle = (row.frames[index].lowerBound + row.frames[index].upperBound) / 2
-            precondition(WidgetStrip.order(moving: widget, to: middle, in: all, width: 460) == all, "\(widget) at its own place")
+            precondition(WidgetStrip.order(moving: widget, to: middle, in: all, .tiles, width: 460) == all, "\(widget) at its own place")
         }
-        precondition(WidgetStrip.order(moving: .timer, to: 0, in: all, width: 460) == [.timer, .clock, .weather])
+        precondition(WidgetStrip.order(moving: .timer, to: 0, in: all, .tiles, width: 460) == [.timer, .clock, .weather])
         let preferences = DockPreferences(store: store)
         preferences.widgets = [.timer, .clock]
         precondition(DockPreferences(store: store).widgets == [.timer, .clock], "the order survives a restart")

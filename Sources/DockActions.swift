@@ -410,6 +410,8 @@ extension DockController: BarActions {
 
     func move(_ tile: DockTile, before next: DockTile?) {
         if case .widget(let widget) = tile.kind {
+            // Alone it has no other place.
+            guard preferences.widgetStyle != .single else { return }
             var widgets = preferences.widgets.filter { $0 != widget }
             let index = if case .widget(let other) = next?.kind { widgets.firstIndex(of: other) } else { nil as Int? }
             widgets.insert(widget, at: index ?? widgets.count)

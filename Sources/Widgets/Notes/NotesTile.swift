@@ -21,10 +21,10 @@ struct NotesTile: View {
                         .lineLimit(look.form == .tall ? 4 : 3).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 }
             }
-            .padding(.leading, side * (look.form == .tall ? 0.1 : 0.17)).padding(.trailing, side * 0.05).padding(.vertical, side * 0.06)
+            .padding(.leading, side * (look.form == .tall ? 0.1 : look.hasTiles ? 0.3 : 0.17)).padding(.trailing, side * (look.hasTiles ? 0.1 : 0.05)).padding(.vertical, side * 0.06)
             // A strip at the edge, as on a page one has marked.
             .overlay(alignment: .leading) {
-                if look.form != .tall { Capsule().fill(Paint.yellow).frame(width: side * 0.06, height: side * 0.72).padding(.leading, side * 0.02) }
+                if look.form != .tall { Capsule().fill(Paint.yellow).frame(width: side * 0.06, height: side * 0.72).padding(.leading, side * (look.hasTiles ? 0.14 : 0.02)) }
             }
         }
     }

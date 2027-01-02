@@ -5,17 +5,18 @@ struct BatteryTile: View {
     @Environment(\.cardLook) private var look
 
     var body: some View {
+        let picture = look.hasTiles ? 0.74 : look.form == .wide ? CardText.picture : 0.76
         let state = monitor.state, percent = state.percent.map { "\($0)" }
         CardPlate { _, side in
-            if look.form == .tall {
+            if look.form == .tall || look.hasTiles && look.form == .narrow {
                 ZStack {
                     BatteryRing(state: state, width: side * 0.075)
                     Text(percent ?? "–").font(.system(size: side * (state.percent == 100 ? 0.25 : 0.3), weight: .semibold)).monospacedDigit()
                 }
-                .frame(width: side * 0.82, height: side * 0.82)
+                .frame(width: side * (look.hasTiles ? 0.76 : 0.82), height: side * (look.hasTiles ? 0.76 : 0.82))
             } else {
                 HStack(spacing: side * (look.form == .wide ? CardText.gap : 0.13)) {
-                    BatteryRing(state: state, width: side * 0.08).frame(width: side * CardText.picture, height: side * CardText.picture)
+                    BatteryRing(state: state, width: side * 0.08).frame(width: side * picture, height: side * picture)
                         .overlay { Image(systemName: "laptopcomputer").font(.system(size: side * 0.24, weight: .medium)).foregroundStyle(.secondary) }
                     CardWords(title: percent.map { $0 + "%" } ?? "–", detail: look.form == .wide ? state.brief : nil, side: side, size: look.form == .wide ? CardText.figure : 0.31)
                         .monospacedDigit().fixedSize(horizontal: look.form != .wide, vertical: false)

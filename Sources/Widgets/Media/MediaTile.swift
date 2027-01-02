@@ -9,20 +9,22 @@ struct MediaTile: View {
         CardPlate { size, side in
             let playback = media.playback
             ZStack(alignment: .topLeading) {
-                let inset = look.form == .tall ? 0.09 : 0.1, left = look.form == .tall ? 0.09 : 0.04, cover = 1 - inset * 2
-                CoverPicture(artwork: media.artwork, side: side * cover).offset(x: side * left, y: side * inset)
-                    .shadow(color: .black.opacity(0.28), radius: side * 0.03, y: side * 0.02)
-                if look.form != .tall {
-                    let width = look.form == .wide ? 1.52 : 0.9
+                // On a tile the cover is its left end.
+                let isTile = look.hasTiles, inset = isTile ? 0 : look.form == .tall ? 0.09 : 0.07, left = isTile ? 0 : look.form == .tall ? 0.09 : 0.03, cover = 1 - inset * 2
+                let text = isTile ? 1.2 : 1.05
+                CoverPicture(artwork: media.artwork, side: side * cover, corners: isTile ? (look.form == .tall ? .top : .left) : .all).offset(x: side * left, y: side * inset)
+                    .shadow(color: .black.opacity(isTile ? 0 : 0.28), radius: side * 0.03, y: side * 0.02)
+                if look.form == .wide {
+                    let width = isTile ? 2 : 1.47
                     VStack(alignment: .leading, spacing: side * 0.02) {
-                        FadingLine(text: playback?.track.title ?? "Nothing playing", size: side * 0.225, weight: .semibold, room: side * width)
-                        if let detail = playback?.track.artist ?? media.target?.name { FadingLine(text: detail, size: side * 0.195, weight: .medium, room: side * width).foregroundStyle(.secondary) }
+                        FadingLine(text: playback?.track.title ?? "Nothing playing", size: side * (isTile ? 0.265 : 0.225), weight: .semibold, room: side * width)
+                        if let detail = playback?.track.artist ?? media.target?.name { FadingLine(text: detail, size: side * (isTile ? 0.225 : 0.195), weight: .medium, room: side * width).foregroundStyle(.secondary) }
                     }
-                        .frame(width: side * width, height: side * (showsTime ? 0.68 : cover), alignment: .leading)
-                        .offset(x: side * 1.0, y: side * inset)
-                    if showsTime, let playback { SongProgress(playback: playback, width: side * width, height: side * 0.05).offset(x: side * 1.0, y: side * 0.82) }
+                        .frame(width: side * width, height: side * (showsTime ? (isTile ? 0.76 : 0.72) : cover), alignment: .leading)
+                        .offset(x: side * text, y: side * inset)
+                    if showsTime, let playback { SongProgress(playback: playback, width: side * width, height: side * 0.05).offset(x: side * text, y: side * (isTile ? 0.78 : 0.84)) }
                 }
-                ForEach(CardButton.all(.media, look.form, in: size), id: \.action) { button in
+                ForEach(CardButton.all(.media, look.form, look.style, in: size), id: \.action) { button in
                     CardKey(button: button) { glyph(button.action, side) }
                         .opacity(media.target == nil ? 0.35 : 1)
                 }
@@ -43,10 +45,23 @@ struct MediaTile: View {
     }
 }
 
+struct CoverShape: Shape {
+    var radius: CGFloat
+    var corners: CoverPicture.Corners
+
+    func path(in rect: CGRect) -> Path {
+        UnevenRoundedRectangle(topLeadingRadius: radius, bottomLeadingRadius: corners == .top ? 0 : radius, bottomTrailingRadius: corners == .all ? radius : 0,
+                               topTrailingRadius: corners == .left ? 0 : radius, style: .continuous).path(in: rect)
+    }
+}
+
 /// The cover, or a quiet note where there is none.
-private struct CoverPicture: View {
+struct CoverPicture: View {
+    enum Corners { case all, left, top }
     var artwork: CGImage?
     var side: CGFloat
+    /// The ones that are round.
+    var corners = Corners.all
 
     var body: some View {
         ZStack {
@@ -58,7 +73,7 @@ private struct CoverPicture: View {
             }
         }
         .frame(width: side, height: side)
-        .clipShape(RoundedRectangle(cornerRadius: side * 0.16, style: .continuous))
+        .clipShape(CoverShape(radius: side * CardSize.tileRadius, corners: corners))
     }
 }
 

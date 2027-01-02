@@ -11,7 +11,11 @@ final class DockController: ObservableObject {
     let popover = GlassPopover()
     private let previewPlayer = PreviewPlayer()
     var volumeLabel: DispatchWorkItem?
-    private(set) lazy var live = LiveControl { [weak self] in self?.liveHome($0) }
+    private(set) lazy var live: LiveControl = {
+        let live = LiveControl { [weak self] in self?.liveHome($0) }
+        live.hasHub = { [weak self] in self?.preferences.widgetStyle == .single }
+        return live
+    }()
     let label = NameLabel()
     let flights = WindowFlights()
     private let minimizeButton = MinimizeButton()
@@ -207,6 +211,7 @@ final class DockController: ObservableObject {
         on(.default, NSApplication.didChangeScreenParametersNotification) { controller, _ in controller.scheduleUpdate() }
         engine.changed.sink { [weak self] in self?.windowsChanged(); self?.fullScreen.windowsChanged() }.store(in: &sinks)
         preferences.objectWillChange.sink { [weak self] _ in self?.scheduleUpdate() }.store(in: &sinks)
+        LiveCenter.shared.$need.removeDuplicates().dropFirst().sink { [weak self] _ in self?.scheduleUpdate() }.store(in: &sinks)
         takeover.$state.dropFirst().removeDuplicates().receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.scheduleUpdate() }.store(in: &sinks)
         preferences.$hidesAppleDock.dropFirst().removeDuplicates().receive(on: DispatchQueue.main)
@@ -395,7 +400,7 @@ final class DockController: ObservableObject {
         let known = Set(running.map(\.pid))
         let pinned = Set(preferences.pins.filter { $0.kind == .app }.map(\.appKey))
         peek.settings = preferences.peek
-        var built = style.arrange(DockTiles.build(pins: preferences.pins, widgets: preferences.widgets,
+        var built = style.arrange(DockTiles.build(pins: preferences.pins, widgets: preferences.shownWidgets,
                                 running: running.filter { preferences.showsRunning || pinned.contains($0.key) },
                                 recent: recent.filter(known.contains), front: front, badges: badges,
                                 recentApps: style.showsRecentApps && preferences.showsRunning ? preferences.recentApps : []))
@@ -409,7 +414,7 @@ final class DockController: ObservableObject {
         let places = !showsBar ? [] : screens.map(place)
         let p = preferences
         let next = Shown(tiles: tiles, places: places, trashIsFull: trashIsFull, icons: TileIcons.shared.custom.entries,
-                         look: [p.style.rawValue, p.material.rawValue, p.tint, edge.rawValue]
+                         look: [p.style.rawValue, p.widgetStyle.rawValue, "\(LiveCenter.shared.need)", p.material.rawValue, p.tint, edge.rawValue]
                          + [p.iconSize, p.spacing, p.edgeGap, p.roundness].map { "\($0)" } + ["\(p.look)"]
                          + [p.showsMarks, p.showsBadges, p.autoHide, p.keepsWindowsClear, hidesAppleDock].map { "\($0)" }
                          + (taskbar == nil ? [] : ["\(p.taskbarScale)", "\(p.showsSearch)", "\(p.startsLeft)", "\(p.showsTitles)", TrayClock.tooltip(.distantPast) + TrayClock.time(.distantPast)]))
@@ -422,7 +427,7 @@ final class DockController: ObservableObject {
         }
         for id in Set(bars.keys).subtracting(places.map(\.id)) { bars.removeValue(forKey: id)?.close() }
         // It listens for news from now on.
-        if preferences.widgets.contains(.live) { live.follow() }
+        if preferences.shownWidgets.contains(.live) { live.follow() }
         reserveSpace()
         if taskbar != nil, let bar = bars.values.first?.view { prepareStart(for: bar) }
         minimizeButton.refreshSoon()

@@ -5,6 +5,7 @@ import SwiftUI
 struct WidgetStrip: View {
     @Binding var widgets: [DockWidget]
     var selected: DockWidget
+    var style: WidgetStyle
     var select: (DockWidget) -> Void
     /// The one being dragged and where its centre is.
     @State private var dragged: (widget: DockWidget, x: CGFloat)?
@@ -13,7 +14,7 @@ struct WidgetStrip: View {
 
     var body: some View {
         GeometryReader { space in
-            let row = Row(widgets, width: space.size.width)
+            let row = Row(widgets, style, width: space.size.width)
             ZStack(alignment: .topLeading) {
                 ForEach(widgets) { widget in card(widget, row) }
             }
@@ -31,9 +32,9 @@ struct WidgetStrip: View {
         private(set) var frames: [ClosedRange<CGFloat>] = []
         var width: CGFloat { (frames.last?.upperBound ?? 0) + Self.gap / 2 }
 
-        init(_ widgets: [DockWidget], width: CGFloat) {
-            let lengths = widgets.map { CardSize.length($0, .wide) }, room = width - Self.gap * CGFloat(widgets.count)
-            side = min(44, (room / max(1, lengths.reduce(0, +))).rounded(.down))
+        init(_ widgets: [DockWidget], _ style: WidgetStyle, width: CGFloat) {
+            let lengths = widgets.map { CardSize.length($0, .wide, style) }, room = width - Self.gap * CGFloat(widgets.count)
+            side = min(style == .tiles ? 40 : 44, (room / max(1, lengths.reduce(0, +))).rounded(.down))
             var x = Self.gap / 2
             for length in lengths {
                 let size = (length * side).rounded(.down)
@@ -51,7 +52,7 @@ struct WidgetStrip: View {
         return WidgetTile(widget: widget).frame(width: width, height: row.side)
             .overlay {
                 if widget == selected {
-                    RoundedRectangle(cornerRadius: row.side * CardSize.radius + 2, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2).padding(-3)
+                    RoundedRectangle(cornerRadius: row.side * CardSize.tileRadius + 3, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2).padding(-3)
                 }
             }
             .frame(height: Self.height)
@@ -72,15 +73,15 @@ struct WidgetStrip: View {
     private func drag(to x: CGFloat, _ row: Row) {
         guard widgets.contains(selected) else { return }
         dragged = (selected, min(max(x, 0), row.width))
-        let order = Self.order(moving: selected, to: x, in: widgets, width: row.width)
+        let order = Self.order(moving: selected, to: x, in: widgets, style, width: row.width)
         if order != widgets { widgets = order }
     }
 
     /// The order in which the card comes to lie closest to where it is held. Cards differ
     /// in width, so a rule by the neighbours' places would let a wide one jump back and forth.
-    static func order(moving widget: DockWidget, to x: CGFloat, in widgets: [DockWidget], width: CGFloat) -> [DockWidget] {
+    static func order(moving widget: DockWidget, to x: CGFloat, in widgets: [DockWidget], _ style: WidgetStyle, width: CGFloat) -> [DockWidget] {
         func distance(_ order: [DockWidget]) -> CGFloat {
-            let place = Row(order, width: width).frames[order.firstIndex(of: widget) ?? 0]
+            let place = Row(order, style, width: width).frames[order.firstIndex(of: widget) ?? 0]
             return abs((place.lowerBound + place.upperBound) / 2 - x)
         }
         return widgets.indices.map { moved(widget, to: $0, in: widgets) }.min { distance($0) < distance($1) } ?? widgets

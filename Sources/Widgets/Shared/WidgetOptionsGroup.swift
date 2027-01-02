@@ -3,7 +3,8 @@ import SwiftUI
 /// The settings of one widget, and the way to remove it.
 struct WidgetOptionsGroup: View {
     var widget: DockWidget
-    var remove: () -> Void
+    /// nil where it can't be taken out.
+    var remove: (() -> Void)?
     @ObservedObject private var options = WidgetOptions.shared
 
     var body: some View {
@@ -27,17 +28,17 @@ struct WidgetOptionsGroup: View {
                 SettingsDivider()
             case .activity:
                 ChoiceRow("Shows", $options.activityFace, [(.cpu, "CPU"), (.memory, "Memory")])
-                SettingsDivider()
+                if remove != nil { SettingsDivider() }
             case .shortcuts: ShortcutsOptions(options: options)
             case .controls:
                 ForEach(0..<4, id: \.self) { index in
                     ChoiceRow(["First key", "Second key", "Third key", "Fourth key"][index],
                               Binding(get: { options.controls[index] }, set: { options.setControl($0, at: index) }), CardControl.allCases.map { ($0, $0.title) })
-                    SettingsDivider()
+                    if remove != nil || index < 3 { SettingsDivider() }
                 }
             case .battery, .notes: EmptyView()
             }
-            ActionRow("Take it out of the Dock", button: "Remove", action: remove)
+            if let remove { ActionRow("Take it out of the Dock", button: "Remove", action: remove) }
         }
     }
 

@@ -15,18 +15,18 @@ struct TimerTile: View {
                         .overlay { Text(isDone ? "0" : text.value).font(.system(size: side * 0.28, weight: .semibold)).monospacedDigit() }
                         .offset(x: side * 0.15, y: side * 0.16)
                 } else {
-                    let picture = look.form == .wide ? CardText.picture : 0.6
-                    ring.frame(width: side * picture, height: side * picture).offset(x: side * 0.05, y: side * (1 - picture) / 2)
+                    let isTile = look.hasTiles, picture = isTile ? (look.form == .wide ? 0.72 : 0.62) : look.form == .wide ? 0.8 : 0.6, left = isTile ? (1 - picture) / 2 : 0.03
+                    ring.frame(width: side * picture, height: side * picture).offset(x: side * left, y: side * (1 - picture) / 2)
                         .overlay(alignment: .topLeading) {
                             Image(systemName: isDone ? "bell.fill" : "timer").font(.system(size: side * 0.27, weight: .medium)).foregroundStyle(Paint.orange)
-                                .frame(width: side * picture, height: side).offset(x: side * 0.05)
+                                .frame(width: side * picture, height: side).offset(x: side * left)
                         }
                     CardWords(title: isDone ? "Done" : "\(text.value) \(text.unit)", detail: look.form == .wide ? state(countdown) : nil, side: side,
-                              size: look.form == .wide ? 0.3 : 0.25)
-                        .monospacedDigit().frame(width: side * (look.form == .wide ? 1.1 : 0.92), height: side, alignment: .leading)
-                        .offset(x: side * (look.form == .wide ? 0.98 : 0.75))
+                              size: look.form == .wide ? (isTile ? 0.33 : 0.3) : isTile ? 0.29 : 0.25)
+                        .monospacedDigit().frame(width: side * (look.form == .wide ? (isTile ? 1.5 : 1.1) : isTile ? 1.06 : 0.92), height: side, alignment: .leading)
+                        .offset(x: side * (look.form == .wide ? (isTile ? 1.03 : 0.98) : isTile ? 0.93 : 0.75))
                 }
-                ForEach(CardButton.all(.timer, look.form, in: size), id: \.action) { button in
+                ForEach(CardButton.all(.timer, look.form, look.style, in: size), id: \.action) { button in
                     CardKey(button: button, plate: .round) {
                         Image(systemName: isDone ? "stop.fill" : countdown.isRunning ? "pause.fill" : "play.fill").font(.system(size: side * 0.21))
                     }

@@ -1,18 +1,26 @@
 import SwiftUI
 
-/// Four keys: switches of the Mac and things one does often.
+/// Keys in one row: switches of the Mac and things one does often.
 struct ControlsTile: View {
     @ObservedObject private var options = WidgetOptions.shared
     @ObservedObject private var switches = SwitchStates.shared
     @ObservedObject private var volume = VolumeMonitor.shared
     @Environment(\.cardLook) private var look
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         CardPlate { size, side in
             ZStack(alignment: .topLeading) {
-                ForEach(Array(zip(CardButton.all(.controls, look.form, in: size), options.controls)), id: \.1) { button, control in
-                    CardKey(button: button, plate: .round, tint: isOn(control) ? control.tint : nil) {
-                        Image(systemName: control.symbol).font(.system(size: button.frame.width * 0.4, weight: .semibold))
+                let hasPill = !look.hasTiles && !look.isFlat
+                if hasPill {
+                    let room = CGRect(origin: .zero, size: size).insetBy(dx: look.form == .tall ? side * 0.07 : 0, dy: look.form == .tall ? 0 : side * 0.07)
+                    Capsule().fill(scheme == .dark || look.isClear ? Color.white.opacity(0.14) : .black.opacity(0.09))
+                        .overlay { Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(scheme == .dark ? 0.32 : 0.5), .white.opacity(0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 0.75) }
+                        .frame(width: room.width, height: room.height).offset(x: room.minX, y: room.minY)
+                }
+                ForEach(Array(zip(CardButton.all(.controls, look.form, look.style, in: size), options.controls)), id: \.1) { button, control in
+                    CardKey(button: button, plate: hasPill ? .segment : .none, tint: isOn(control) ? control.tint : nil) {
+                        Image(systemName: control.symbol).font(.system(size: button.frame.width * 0.44, weight: .semibold))
                     }
                 }
             }
@@ -21,14 +29,7 @@ struct ControlsTile: View {
         .watches(switches).watches(volume)
     }
 
-    private func isOn(_ control: CardControl) -> Bool {
-        switch control {
-        case .dark: switches.isDark
-        case .mute: volume.state.isMuted
-        case .awake: switches.isAwake
-        default: false
-        }
-    }
+    private func isOn(_ control: CardControl) -> Bool { control.isOn(switches, volume) }
 }
 
 /// The same four with their names.

@@ -229,18 +229,20 @@ import SwiftUI
         for moment in all {
             precondition(!moment.title.isEmpty && !moment.word.isEmpty || moment.kind == .volume, "\(moment)")
             for form in [CardForm.wide, .narrow, .tall] {
-                let size = CardSize.size(.live, form, side: 47)
+                for style in [WidgetStyle.tiles, .glass] { let size = CardSize.size(.live, form, style, side: 47)
                 for time in [0, 0.3, 0.9, 60] {
                     MomentSamples.time = time
-                    let host = NSHostingView(rootView: MomentFace(shown: .init(id: 1, moment: moment, start: Date()), side: 47, form: form).frame(width: size.width, height: size.height))
+                    let host = NSHostingView(rootView: MomentFace(shown: .init(id: 1, moment: moment, start: Date()), side: 47 * LiveTile.share(form), form: form).frame(width: size.width, height: size.height))
                     host.frame = CGRect(origin: .zero, size: size)
                     let image = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
                     host.cacheDisplay(in: host.bounds, to: image)
                     if time == 60 { precondition(isInside(image), "\(moment) in \(form) touches the edge") }
-                }
+                } }
             }
         }
         MomentSamples.time = nil
+        precondition(MomentFace.whole("AirPods Pro", size: 10, room: 45) == "AirPods" && MomentFace.whole("AirPods Pro", size: 10, room: 200) == "AirPods Pro", "whole words")
+        precondition(MomentFace.whole("Supercalifragilistic", size: 10, room: 20) == "Supercalifragilistic" && MomentFace.whole("", size: 10, room: 20).isEmpty, "one that is too long alone fades")
     }
 
     /// Nothing may be cut off above or below.
@@ -279,8 +281,9 @@ import SwiftUI
     static func places() {
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 949), pill = CGRect(x: 900, y: 18, width: 137, height: 50)
         precondition(LiveContent.stack(.time, [.time]) == [.open(.time, isAlone: true)])
+        precondition(LiveContent.stack(.time, [.time], hasHub: true) == [.hub] && LiveContent.stack(.music, [.music, .time], hasHub: true) == [.open(.music, isAlone: false), .hub], "the one live widget opens with everything")
         precondition(LiveContent.stack(.timer, [.music, .timer, .time]).map(\.activity) == [.timer, .music, .time], "what the small card shows is next to the bar")
-        for contents in [LiveContent.biggest, LiveContent.stack(.time, [.time]), [moment(.charged)]] {
+        for contents in [LiveContent.biggest, LiveContent.biggestWithHub, LiveContent.stack(.time, [.time]), [moment(.charged)]] {
             for (edge, pill, barEdge) in [(DockEdge.bottom, pill, CGFloat(78)), (.bottom, pill.offsetBy(dx: 470, dy: 0), 78), (.bottom, pill.offsetBy(dx: -890, dy: 0), 78),
                                           (.left, CGRect(x: 12, y: 800, width: 50, height: 85), 78), (.left, CGRect(x: 12, y: 30, width: 50, height: 85), 78),
                                           (.right, CGRect(x: 1450, y: 400, width: 50, height: 85), 1434)] {
@@ -381,7 +384,8 @@ import SwiftUI
         precondition(done == [.reveal(file)] && center.shown == nil && !control.isVisible)
         control.click(bar); wait(0.1)
         precondition(control.isVisible && done.count == 1, "the next click opens it as ever")
-        control.close(animated: false)
+        center.dismissed.send(); wait(2) { !control.isVisible }
+        precondition(!control.isVisible, "a key that needs the screen closes it")
         WidgetOptions.shared.growsForMoments = true
         center.play(.charged); wait(0.3)
         precondition(control.isVisible, "grown out of the bar")

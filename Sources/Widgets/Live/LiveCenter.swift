@@ -28,6 +28,14 @@ final class LiveCenter: LiveSource {
     /// The one beside it, in a bubble of its own.
     var second: LiveActivity? { Self.second(activities, main: main) }
 
+    /// How much room the card takes.
+    @Published private(set) var need = LiveNeed.time
+
+    /// A key in the big shapes did something that needs the screen.
+    let dismissed = PassthroughSubject<Void, Never>()
+    /// The user moves the volume here, so there is nothing to tell.
+    func expectLoudness() { loudnessCountsFrom = Date().addingTimeInterval(1.5) }
+
     /// A moment on its way.
     struct Shown: Equatable {
         /// Another one for each that begins anew.
@@ -111,6 +119,8 @@ final class LiveCenter: LiveSource {
         let order = Self.order(new)
         if let chosen, !order.contains(chosen) { self.chosen = nil }
         if order != activities { activities = order }
+        let need = LiveNeed(order, new.track)
+        if need != self.need { self.need = need }
         guard let old else { return }
         if new.output != old.output { loudnessCountsFrom = Date().addingTimeInterval(2) }
         if let moment = Self.moment(from: old, to: new), moment.kind != .volume || Date() >= loudnessCountsFrom { hear(moment) } else { update(new.power) }
@@ -233,7 +243,7 @@ final class LiveCenter: LiveSource {
     func turn(to activity: LiveActivity) { if activities.contains(activity) { chosen = activity } }
 
     #if DEBUG
-    func pretend(_ activities: [LiveActivity], chosen: LiveActivity? = nil) { (self.activities, self.chosen, isPretending) = (activities, chosen, true) }
+    func pretend(_ activities: [LiveActivity], chosen: LiveActivity? = nil) { (self.activities, self.chosen, isPretending, need) = (activities, chosen, true, LiveNeed(activities, NowPlaying.shared.playback?.track)) }
     func pretend(_ moment: LiveMoment?) { count += 1; shown = moment.map { Shown(id: count, moment: $0, start: Date()) }; isPretending = true }
     /// The same one with new numbers.
     func pretendMore(_ moment: LiveMoment) { shown?.moment = moment }

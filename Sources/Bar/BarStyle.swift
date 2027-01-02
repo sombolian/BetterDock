@@ -80,10 +80,21 @@ struct BarMetrics: Equatable {
     /// The short side of a widget's card. nil: a little less than an icon.
     var ownCard: CGFloat?
     var cardForm = CardForm.wide
+    var cardStyle = WidgetStyle.tiles
     /// Those that had to get shorter in a bar of wide ones.
     var short = Set<DockWidget>()
     func form(of widget: DockWidget) -> CardForm { cardForm == .wide && short.contains(widget) ? .narrow : cardForm }
-    var card: CGFloat { ownCard ?? icon * CardSize.side }
+    /// What the live card has to say. nil: as much room as it can ever need.
+    var live: LiveNeed?
+    private func length(of widget: DockWidget) -> CGFloat {
+        let form = form(of: widget)
+        if widget == .live, form != .tall, let live { return live.length(form, cardStyle) }
+        return CardSize.length(widget, form, cardStyle)
+    }
+    /// Between two widgets, and between one and a line: as much as one sees between two icons.
+    /// A hair less, because words and rings are not as solid as icons and seem further apart.
+    var gap: CGFloat { ownCard == nil ? max(4, pitch - icon * CardSize.visible - 1.5) : icon * CardSize.gap }
+    var card: CGFloat { ownCard ?? icon * CardSize.side(cardStyle) }
 
     /// The same bar with `extra` points more on every side of the icons.
     func padded(_ extra: CGFloat) -> BarMetrics {
@@ -100,15 +111,15 @@ struct BarMetrics: Equatable {
     /// What a tile shows: an icon, or a widget's card in whole points.
     func body(of kind: DockTile.Kind) -> CGSize {
         guard case .widget(let widget) = kind else { return CGSize(width: icon, height: icon) }
-        let size = CardSize.size(widget, form(of: widget), side: card)
-        return CGSize(width: size.width.rounded(), height: size.height.rounded())
+        let length = (card * length(of: widget)).rounded(), side = card.rounded()
+        return cardForm == .tall ? CGSize(width: side, height: length) : CGSize(width: length, height: side)
     }
 
     func slot(for kind: DockTile.Kind) -> CGFloat {
         switch kind {
         case .separator, .line: separatorSlot
         case .spacer: spacerSlot
-        case .widget(let widget): card * CardSize.length(widget, form(of: widget)) + icon * CardSize.gap
+        case .widget(let widget): card * length(of: widget) + gap
         default: pitch
         }
     }

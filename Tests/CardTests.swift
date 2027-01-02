@@ -12,7 +12,8 @@ import SwiftUI
         room()
         sides()
         taskbar()
-        columns()
+        styles()
+        gauge()
         mouse()
         week()
         words()
@@ -33,19 +34,92 @@ import SwiftUI
 
     /// Every button lies on its card, none on another one, and none is too small to hit.
     static func buttons() {
-        for widget in DockWidget.allCases {
-            for form in [CardForm.wide, .narrow, .tall] {
-                let size = CardSize.size(widget, form, side: 50), all = CardButton.all(widget, form, in: size)
-                for (index, button) in all.enumerated() {
-                    precondition(CGRect(origin: .zero, size: size).contains(button.frame), "\(widget) \(form): \(button)")
-                    precondition(button.frame.width >= 13 && button.frame.height >= 9, "too small: \(widget) \(form) \(button.frame)")
-                    for other in all[(index + 1)...] { precondition(button.frame.insetBy(dx: 0.01, dy: 0.01).intersects(other.frame) == false, "\(widget) \(form)") }
+        for style in WidgetStyle.allCases {
+            for widget in DockWidget.allCases {
+                for form in [CardForm.wide, .narrow, .tall] {
+                    let size = CardSize.size(widget, form, style, side: 50), all = CardButton.all(widget, form, style, in: size)
+                    for (index, button) in all.enumerated() {
+                        precondition(CGRect(origin: .zero, size: size).contains(button.frame), "\(style) \(widget) \(form): \(button)")
+                        precondition(button.frame.width >= 13 && button.frame.height >= 9, "too small: \(style) \(widget) \(form) \(button.frame)")
+                        for other in all[(index + 1)...] { precondition(button.frame.insetBy(dx: 0.01, dy: 0.01).intersects(other.frame) == false, "\(style) \(widget) \(form)") }
+                    }
+                    precondition(Set(all.map(\.action)).count == all.count)
+                    precondition(CardSize.length(widget, .narrow, style) <= CardSize.length(widget, .wide, style), "\(style) \(widget)")
                 }
-                precondition(Set(all.map(\.action)).count == all.count)
             }
+            func keys(_ widget: DockWidget, _ form: CardForm) -> [CardButton] { CardButton.all(widget, form, style, in: CardSize.size(widget, form, style, side: 50)) }
+            precondition(keys(.media, .wide).map(\.action) == [.player(.previous), .player(.toggle), .player(.next)])
+            // One row of keys as big as they can be, and where there is less room fewer of them. Never a grid of tiny ones.
+            let wide = keys(.controls, .wide), narrow = keys(.controls, .narrow), tall = keys(.controls, .tall)
+            precondition(wide.count == 4 && narrow.count == 3 && tall.count == 3)
+            precondition(Set((wide + narrow).map { ($0.frame.midY * 100).rounded() }).count == 1 && Set(tall.map { ($0.frame.midX * 100).rounded() }).count == 1, "in one row")
+            for key in wide + narrow + tall { precondition(abs(key.frame.width - wide[0].frame.width) < 0.01 && key.frame.width >= 50 * 0.74 - 0.01, "\(style): \(key.frame)") }
         }
-        precondition(CardButton.all(.media, .wide, in: CardSize.size(.media, .wide, side: 50)).map(\.action) == [.player(.previous), .player(.toggle), .player(.next)])
-        precondition(CardButton.all(.controls, .wide, in: CardSize.size(.controls, .wide, side: 50)).count == 4)
+    }
+
+    /// The three styles in one bar each.
+    static func styles() {
+        let all = tiles(4, [.live, .activity, .controls])
+        let song = LiveNeed.song(title: "Paper Lanterns", artist: "The Night Ferries", hasCompany: false)
+        func bar(_ style: WidgetStyle, _ tiles: [DockTile], brief: Bool = false) -> BarLayout {
+            BarLayout(tiles: tiles.map { ($0.id, $0.kind) }, screen: screen, area: area, edge: .bottom, style: .with(.mac), options: .init(widgetStyle: style, live: brief ? .time : song))
+        }
+        let solid = bar(.tiles, all)
+        for id in ["widget:live", "widget:activity", "widget:controls"] { precondition(abs(solid.slot(id)!.icon.height - 53 * 0.805) <= 0.5, "as high as what one sees of an icon") }
+        precondition(abs(solid.slot("widget:activity")!.icon.width - solid.slot("widget:activity")!.icon.height) <= 1, "and the gauge as wide")
+        // Without a song the live card needs less room, and nothing else changes for it.
+        for style in WidgetStyle.allCases {
+            let long = bar(style, all), brief = bar(style, all, brief: true)
+            precondition(long.metrics.form(of: .live) == .wide && brief.metrics.form(of: .live) == .narrow && brief.metrics.form(of: .controls) == .wide && brief.metrics.icon == 53)
+            precondition(brief.slot("widget:live")!.icon.width < long.slot("widget:live")!.icon.width - 30 && brief.slot("widget:controls")!.icon.size == long.slot("widget:controls")!.icon.size)
+        }
+        // As wide as its words, up to a point.
+        for style in WidgetStyle.allCases {
+            func length(_ title: String, _ artist: String = "", company: Bool = false) -> CGFloat { LiveNeed.song(title: title, artist: artist, hasCompany: company).length(.wide, style) }
+            precondition(length("Salt") < length("Paper Lanterns") && length("Salt", "The Night Ferries") > length("Salt"))
+            precondition(length(String(repeating: "Long ", count: 20)) <= CardSize.length(.live, .wide, style) + 0.001, "never wider than the longest it was made for")
+            for need in [LiveNeed.time, .timer, .song(title: "Salt", artist: "", hasCompany: false)] { precondition(need.length(.narrow, style) <= CardSize.length(.live, .narrow, style) + 0.001, "\(style) \(need)") }
+        }
+        let track = Track(title: "Salt", artist: "Ferries", album: "")
+        precondition(LiveNeed([.time], track) == .time && LiveNeed([.clockTimer, .time], nil) == .timer && LiveNeed([.music, .time], track) == .song(title: "Salt", artist: "Ferries", hasCompany: false)
+            && LiveNeed([.timer, .music, .time], track) == .song(title: "Salt", artist: "Ferries", hasCompany: true))
+        // What one sees between two widgets is what one sees between two icons, also with more space between all tiles.
+        for spacing in [0.0, 6] {
+            let layout = BarLayout(tiles: all.map { ($0.id, $0.kind) }, screen: screen, area: area, edge: .bottom, style: .with(.mac), options: .init(spacing: spacing, widgetStyle: .tiles, live: .time))
+            let apps = layout.slots.filter { if case .app = $0.kind { true } else { false } }, icons = apps[1].icon.midX - apps[0].icon.midX - 53 * 0.805
+            let cards = layout.slot("widget:activity")!.icon.minX - layout.slot("widget:live")!.icon.maxX
+            precondition(abs(icons - cards - 1.5) <= 1, "\(icons) and \(cards)")
+        }
+        precondition(WidgetStyle.single.shown(of: [.media, .live, .clock]) == [.live] && WidgetStyle.single.shown(of: [.clock]).isEmpty && WidgetStyle.tiles.shown(of: [.media, .live]) == [.media, .live])
+
+        let name = "betterdock.tests.\(UUID().uuidString)", store = UserDefaults(suiteName: name)!
+        defer { store.removePersistentDomain(forName: name) }
+        let preferences = DockPreferences(store: store)
+        precondition(preferences.widgetStyle == .glass, "the one everybody begins with")
+        preferences.widgets = [.activity, .controls]
+        preferences.choose(.single)
+        precondition(preferences.shownWidgets == [.live] && preferences.widgets == [.live, .activity, .controls], "it has to be there, and the others are only put away")
+        precondition(DockPreferences(store: store).widgetStyle == .single, "saved")
+        preferences.choose(.glass)
+        precondition(preferences.shownWidgets == [.live, .activity, .controls])
+        let menu = WidgetMenu.styles(preferences).submenu!
+        precondition(menu.items.map(\.title) == WidgetStyle.allCases.map(\.title) && menu.items.filter { $0.state == .on }.map(\.title) == [WidgetStyle.glass.title])
+    }
+
+    /// The round gauge: a ring that is as long as the Mac is busy.
+    static func gauge() {
+        precondition(LoadGauge.level(0.3) == 0 && LoadGauge.level(0.7) == 1 && LoadGauge.level(0.95) == 2)
+        let dial = LoadGauge.Dial(), color = NSColor.green.cgColor
+        dial.frame = CGRect(x: 0, y: 0, width: 40, height: 40)
+        dial.layoutSubtreeIfNeeded()
+        precondition(dial.arc.strokeEnd == 0)
+        for (percent, end) in [(0, 0.0), (15, 0.15), (100, 1), (140, 1), (-3, 0)] {
+            dial.show(percent, color, track: color, line: 4)
+            precondition(abs(dial.arc.strokeEnd - end) < 0.001 && (dial.arc.opacity > 0) == (percent > 0), "\(percent)")
+        }
+        let box = dial.arc.path!.boundingBoxOfPath.insetBy(dx: -2, dy: -2)
+        precondition(CGRect(x: 0, y: 0, width: 40, height: 40).insetBy(dx: -0.01, dy: -0.01).contains(box) && box.width > 39, "\(box)")
+        precondition(box.minY > 4, "open at the bottom, where the name is")
     }
 
     static func layout() {
@@ -56,7 +130,7 @@ import SwiftUI
             precondition(abs(slot.frame.minX - end) < 0.01, "slots touch, so there is no dead gap")
             end = slot.frame.maxX
             guard case .widget(let widget) = slot.kind else { continue }
-            let size = CardSize.size(widget, .wide, side: layout.metrics.card)
+            let size = CardSize.size(widget, .wide, .tiles, side: layout.metrics.card)
             precondition(abs(slot.icon.width - size.width) <= 0.5 && abs(slot.icon.height - size.height) <= 0.5, "\(slot.icon)")
             precondition(slot.frame.contains(slot.icon) && abs(slot.icon.midX - slot.frame.midX) <= 0.5 && abs(slot.icon.midY - layout.bar.midY) <= 0.5)
             precondition(slot.icon.height < layout.bar.height - 12, "a card keeps air above and below")
@@ -78,7 +152,7 @@ import SwiftUI
             if short.last != layout.metrics.short { short.append(layout.metrics.short) }
             for slot in layout.slots {
                 guard case .widget(let widget) = slot.kind else { continue }
-                let size = CardSize.size(widget, layout.metrics.form(of: widget), side: layout.metrics.card)
+                let size = CardSize.size(widget, layout.metrics.form(of: widget), .tiles, side: layout.metrics.card)
                 precondition(abs(slot.icon.width - size.width) <= 0.5, "every card has the place its form needs")
             }
         }
@@ -101,28 +175,6 @@ import SwiftUI
             precondition(!layout.slots.contains { $0.id == DockTiles.widgetsEnd }, "Windows has no line there")
             for slot in layout.slots where !slot.isHidden { precondition(slot.icon.isEmpty || layout.bar.contains(slot.icon), "\(style) \(slot.id) \(slot.icon)") }
         }
-    }
-
-    /// The columns of the processor: always as many, the newest at the right, and nothing in between is lost.
-    static func columns() {
-        let view = LoadBars.Bars(10), colors = [NSColor.green.cgColor, NSColor.orange.cgColor, NSColor.red.cgColor], dot = NSColor.gray.cgColor
-        view.frame = CGRect(x: 0, y: 0, width: 100, height: 30)
-        func heights() -> [CGFloat] { view.bars.dropFirst().prefix(10).map(\.bounds.height) }
-        let start = Date()
-        view.show([], nil, colors, dot: dot)
-        precondition(Set(heights()).count == 1 && view.bars.dropFirst().prefix(10).allSatisfy { $0.backgroundColor == dot && $0.opacity == 1 }, "dots before the first reading")
-        var all: [Double] = []
-        for step in 0..<25 {
-            all.append(Double(step % 11) / 10)
-            view.show(all, start.addingTimeInterval(Double(step) * 5), colors, dot: dot)
-            let seen = heights()
-            precondition(seen.allSatisfy { $0 <= 30.01 && $0 >= 5 }, "\(seen)")
-            let bars = Array(view.bars.dropFirst().prefix(10))
-            precondition(zip(bars, bars.dropFirst()).allSatisfy { $0.position.x < $1.position.x } && bars[0].position.x > 0 && bars[9].position.x < 100, "in a row, and all to be seen")
-            precondition(view.bars.first!.opacity == 0 && view.bars.last!.opacity == 0, "one has left, one waits")
-            if step >= 10 { precondition(seen.last! > 29.9 || step % 11 != 10) }
-        }
-        precondition(LoadBars.color(0.3) == 0 && LoadBars.color(0.7) == 1 && LoadBars.color(0.95) == 2)
     }
 
     // MARK: Mouse
@@ -160,7 +212,7 @@ import SwiftUI
             let event = NSEvent.mouseEvent(with: type, location: local, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: count, pressure: 1)!
             switch type { case .leftMouseDown: view.mouseDown(with: event); case .leftMouseDragged: view.mouseDragged(with: event); default: view.mouseUp(with: event) }
         }
-        let card = layout.slot("widget:timer")!.icon, key = CardButton.all(.timer, .wide, in: card.size)[0].frame
+        let card = layout.slot("widget:timer")!.icon, key = CardButton.all(.timer, .wide, .tiles, in: card.size)[0].frame
         let button = CGPoint(x: card.minX + key.midX, y: card.maxY - key.midY), words = CGPoint(x: card.minX + 20, y: card.midY)
         TimerCenter.shared.reset()
         send(.leftMouseDown, button); send(.leftMouseUp, button)
@@ -306,25 +358,25 @@ import SwiftUI
     /// What a card has to say fits on it, in every shape and with everything that can go on.
     static func inside() {
         NotePad.shared.text = "Something rather long to remember that never fits on one line of a card"
-        for dark in [NSAppearance.Name.darkAqua, .aqua] {
+        for (dark, style) in [(NSAppearance.Name.darkAqua, WidgetStyle.tiles), (.aqua, .tiles), (.darkAqua, .glass), (.aqua, .glass)] {
             for activities in [[LiveActivity.time], [.timer, .time], [.time, .timer]] { LiveCenter.shared.pretend(activities)
                 for widget in activities == [.time] ? DockWidget.allCases : [.live] { for form in [CardForm.wide, .narrow, .tall] {
-                    let size = CardSize.size(widget, form, side: 50), margin: CGFloat = 24
+                    let size = CardSize.size(widget, form, style, side: 50), margin: CGFloat = 24
                     let root = NSView(frame: CGRect(x: 0, y: 0, width: size.width + margin * 2, height: size.height + margin * 2))
                     root.appearance = NSAppearance(named: dark)
-                    let host = WidgetHost(widget, look: CardLook(form: form))
+                    let host = WidgetHost(widget, look: CardLook(form: form, style: style))
                     host.frame = CGRect(x: margin, y: margin, width: size.width, height: size.height)
                     root.addSubview(host)
                     root.layoutSubtreeIfNeeded()
                     RunLoop.main.run(until: Date().addingTimeInterval(0.02))
                     guard let bitmap = root.bitmapImageRepForCachingDisplay(in: root.bounds) else { preconditionFailure() }
                     root.cacheDisplay(in: root.bounds, to: bitmap)
-                    let scale = CGFloat(bitmap.pixelsWide) / root.bounds.width, edge = Int((margin - 1) * scale)
+                    let scale = CGFloat(bitmap.pixelsWide) / root.bounds.width, edge = Int((margin - (style == .tiles || widget == .activity ? 3 : 1)) * scale) // A tile has a little shadow, and the open ring may reach into the gap.
                     var drawn = false
                     for x in stride(from: 0, to: bitmap.pixelsWide, by: 2) { for y in stride(from: 0, to: bitmap.pixelsHigh, by: 2) {
                         let alpha = bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0
                         let isOutside = x < edge || y < edge || x >= bitmap.pixelsWide - edge || y >= bitmap.pixelsHigh - edge
-                        if isOutside { precondition(alpha < 0.02, "\(widget) \(form) draws outside its card at \(x), \(y)") } else if alpha > 0.1 { drawn = true }
+                        if isOutside { precondition(alpha < 0.02, "\(style) \(widget) \(form) draws outside its card at \(x), \(y)") } else if alpha > 0.1 { drawn = true }
                     } }
                     precondition(drawn, "\(widget) \(form) is empty")
                 } }

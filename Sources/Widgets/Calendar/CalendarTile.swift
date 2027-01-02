@@ -11,13 +11,13 @@ struct CalendarTile: View {
                 HStack(spacing: 0) {
                     ForEach(WeekStrip.days(of: day.today), id: \.date) { item in
                         VStack(spacing: side * 0.03) {
-                            Text(item.letter).font(.system(size: side * 0.17, weight: .semibold)).foregroundStyle(.secondary)
-                            Text(item.number).font(.system(size: side * 0.245, weight: item.isToday ? .bold : .medium)).monospacedDigit()
+                            Text(item.letter).font(.system(size: side * (look.hasTiles ? 0.18 : 0.17), weight: .semibold)).foregroundStyle(.secondary)
+                            Text(item.number).font(.system(size: side * (look.hasTiles ? 0.275 : 0.245), weight: item.isToday ? .bold : .medium)).monospacedDigit()
                                 .foregroundStyle(item.isToday ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                                 .frame(width: side * 0.43, height: side * 0.43)
                                 .background { if item.isToday { Circle().fill(Paint.red) } }
                         }
-                        .frame(width: side * 0.405)
+                        .frame(width: side * (look.hasTiles ? 0.465 : 0.405))
                     }
                 }
             } else {

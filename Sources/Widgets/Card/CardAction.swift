@@ -65,6 +65,9 @@ struct CardLook: Equatable {
     var isFlat = false
     /// Nobody knows what is behind the bar.
     var isClear = false
+    var style = WidgetStyle.tiles
+    /// Solid tiles behind the widgets.
+    var hasTiles: Bool { style == .tiles && !isFlat }
 }
 
 extension EnvironmentValues {

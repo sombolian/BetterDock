@@ -19,6 +19,8 @@ final class LiveControl {
     private var scroll = (sum: CGFloat(0), last: TimeInterval(0), turn: TimeInterval(0))
     /// Replaced in tests.
     var pointer: () -> CGPoint = { NSEvent.mouseLocation }
+    /// Nothing else stands in the bar, so the big shape has everything.
+    var hasHub: () -> Bool = { false }
 
     /// A pointer on its way along the bar opens nothing.
     static let rest: TimeInterval = 0.16
@@ -29,6 +31,7 @@ final class LiveControl {
         self.home = home
         stage.onScroll = { [weak self] in self?.scroll($0) }
         center.$shown.removeDuplicates { $0?.id == $1?.id }.receive(on: DispatchQueue.main).sink { [weak self] in self?.tell($0) }.store(in: &sinks)
+        center.dismissed.sink { [weak self] in self?.close() }.store(in: &sinks)
         // Something began or ended while it is open.
         center.$activities.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in if self?.isOpen == true { self?.open() } }.store(in: &sinks)
     }
@@ -96,7 +99,7 @@ final class LiveControl {
         guard let home = home(bar) ?? home(nil) else { return }
         center.endMoments()
         still = isOpen ? pointer() : nil
-        stage.show(LiveContent.stack(center.main, center.activities), from: home)
+        stage.show(LiveContent.stack(center.main, center.activities, hasHub: hasHub()), from: home)
         beginWatching()
     }
 

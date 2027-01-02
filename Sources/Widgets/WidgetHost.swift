@@ -32,13 +32,14 @@ final class WidgetHost: NSView {
     func wear(_ new: CardLook) {
         guard new != look else { return }
         look = new
+        resizeSubviews(withOldSize: bounds.size)
         host.rootView = Self.content(widget, new, touch)
     }
 
     override func resizeSubviews(withOldSize oldSize: NSSize) {
         host.frame = bounds
         veil.frame = bounds
-        veil.layer?.cornerRadius = (look.form == .tall ? bounds.width : bounds.height) * CardSize.radius
+        veil.layer?.cornerRadius = (look.form == .tall ? bounds.width : bounds.height) * (look.hasTiles ? CardSize.tileRadius : CardSize.radius)
     }
 
     /// The size changes at once and only the place is animated: drawing a widget anew in
@@ -78,7 +79,7 @@ final class WidgetHost: NSView {
         return buttons.first { $0.frame.contains(point) }?.action
     }
 
-    var buttons: [CardButton] { CardButton.all(widget, look.form, in: bounds.size).filter { $0.action.name != nil } }
+    var buttons: [CardButton] { CardButton.all(widget, look.form, look.style, in: bounds.size).filter { $0.action.name != nil } }
 
     func hover(_ action: CardAction?) { if touch.hovered != action { touch.hovered = action } }
     func press(_ action: CardAction?) { if touch.pressed != action { touch.pressed = action } }

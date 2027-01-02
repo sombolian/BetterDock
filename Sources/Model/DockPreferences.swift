@@ -7,6 +7,7 @@ final class DockPreferences: ObservableObject {
     // What is in the bar.
     @Published var pins: [DockPin] = []
     @Published var widgets: [DockWidget] = []
+    @Published var widgetStyle = WidgetStyle.glass
 
     // How it looks.
     @Published var style = BarStyle.ID.mac
@@ -84,9 +85,19 @@ final class DockPreferences: ObservableObject {
 
     /// What the layout needs to know of these settings. A taskbar has its own size and always lies at the edge.
     func barOptions(for tiles: [DockTile]) -> BarLayout.Options {
-        guard let taskbar = BarStyle.with(style).taskbar else { return .init(iconSize: iconSize, spacing: spacing, edgeGap: edgeGap, padding: padding) }
+        guard let taskbar = BarStyle.with(style).taskbar else { return .init(iconSize: iconSize, spacing: spacing, edgeGap: edgeGap, padding: padding,
+                                                                           widgetStyle: widgetStyle, live: LiveCenter.shared.need) }
         return .init(iconSize: taskbar.icon * taskbarScale, titled: showsTitles ? TaskbarTiles.titled(tiles) : [],
                      showsSearch: showsSearch, startsLeft: startsLeft)
+    }
+
+    /// The widgets that stand in the bar.
+    var shownWidgets: [DockWidget] { widgetStyle.shown(of: widgets) }
+
+    func choose(_ style: WidgetStyle) {
+        // It is the only one there, so it has to be there.
+        if style == .single, !widgets.contains(.live) { widgets.insert(.live, at: 0) }
+        if style != widgetStyle { widgetStyle = style }
     }
 
     private let store: UserDefaults?
@@ -98,6 +109,7 @@ final class DockPreferences: ObservableObject {
         self.store = store
         bind("layout", \.pins, $pins)
         bind("widgets", \.widgets, $widgets)
+        bind("widgetStyle", \.widgetStyle, $widgetStyle)
         bind("style", \.style, $style)
         bind("material", \.material, $material)
         bind("tint", \.tint, $tint)

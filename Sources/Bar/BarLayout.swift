@@ -18,6 +18,8 @@ struct BarLayout: Equatable {
         var spacing: CGFloat = 0
         var edgeGap: CGFloat?
         var padding: CGFloat = 0
+        var widgetStyle = WidgetStyle.tiles
+        var live: LiveNeed?
         // Only for taskbars.
         var titled: Set<DockTile.ID> = []
         var showsSearch = true
@@ -53,10 +55,10 @@ struct BarLayout: Equatable {
         }
         let available = edge.isHorizontal ? area.width : area.height
         let form = edge.isHorizontal ? CardForm.wide : .tall
-        var short = Set<DockWidget>()
+        var short: Set<DockWidget> = form == .wide && options.live?.isSong == false ? [.live] : []
         func measure(_ icon: CGFloat) -> (BarMetrics, CGFloat) {
             var metrics = style.metrics(icon)
-            (metrics.cardForm, metrics.short) = (form, short)
+            (metrics.cardForm, metrics.cardStyle, metrics.short, metrics.live) = (form, options.widgetStyle, short, options.live)
             metrics.pitch += options.spacing
             if let gap = options.edgeGap, style.options.contains(.edgeGap) { metrics.edgeGap = gap }
             metrics = metrics.padded(options.padding)
@@ -68,7 +70,8 @@ struct BarLayout: Equatable {
         // What a card says can be shorter: one after the other, as far as it takes. Icons only
         // get smaller when that isn't enough.
         let widgets = Set(tiles.compactMap { if case .widget(let widget) = $0.kind { widget } else { nil } })
-        for widget in CardSize.yielding where form == .wide && length > room && widgets.contains(widget) {
+        for widget in CardSize.yielding where form == .wide && length > room && widgets.contains(widget) && !short.contains(widget)
+            && CardSize.length(widget, .narrow, options.widgetStyle) < CardSize.length(widget, .wide, options.widgetStyle) {
             short.insert(widget)
             (metrics, length) = measure(icon)
         }

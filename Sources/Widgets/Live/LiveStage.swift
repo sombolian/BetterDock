@@ -60,7 +60,7 @@ final class LiveStage {
         guard !new.isEmpty, new != contents || self.home?.pill != home.pill else { return }
         let frames = Self.frames(new, home: home), isNew = panel == nil
         // The biggest it can get, so that the window never changes while shapes move.
-        let stage = Self.frames(LiveContent.biggest, home: home).reduce(frames.reduce(home.pill) { $0.union($1) }) { $0.union($1) }.insetBy(dx: -Self.margin, dy: -Self.margin)
+        let stage = Self.frames(new.contains(.hub) ? LiveContent.biggestWithHub : LiveContent.biggest, home: home).reduce(frames.reduce(home.pill) { $0.union($1) }) { $0.union($1) }.insetBy(dx: -Self.margin, dy: -Self.margin)
         if let old = self.home, old.pill != home.pill, !isNew { old.hide(false) }
         // It was on its way back, and the small card may be there again.
         if contents.isEmpty, !isNew { home.hide(true) }
