@@ -48,6 +48,7 @@ final class TileLayer: CALayer {
     func show(_ tile: DockTile, slot: BarLayout.Slot, bar: CGRect = .zero, metrics: BarMetrics, edge: DockEdge, look: Look) {
         let spot = TileSpot(tile: tile, slot: slot, bar: bar, metrics: metrics, edge: edge, look: look)
         defer { look.dress?.finish(self, spot) }
+        let isNew = tileID.isEmpty
         tileID = tile.id
         frame = slot.frame
         let icon = slot.icon.offsetBy(dx: -slot.frame.minX, dy: -slot.frame.minY)
@@ -61,20 +62,37 @@ final class TileLayer: CALayer {
         shadeMask.contents = look.picture
 
         guard tile.kind == .separator || tile.kind == .line else {
-            if look.mark == .none || !tile.isRunning { mark.isHidden = true }
-            else if look.dress?.paintMark(self, spot) == true { mark.isHidden = false } else { showMark(tile, metrics, edge, look) }
+            if look.mark == .none || !tile.isRunning { mark.isHidden = true } else {
+                let appears = setMark { if look.dress?.paintMark(self, spot) == true { mark.isHidden = false } else { showMark(tile, metrics, edge, look) } }
+                // A new icon fades in, and its mark with it.
+                if appears, !isNew { MarkMotion.appear(mark) }
+            }
             showBadge(look.badge, icon: icon.width, scale: look.scale, dress: look.dress, height: metrics.badge)
             return
         }
         badge.isHidden = true
-        mark.isHidden = false
-        if look.dress?.paintMark(self, spot) == true { return }
-        let length = metrics.separatorLength
-        mark.cornerRadius = 0
-        mark.frame = edge.isHorizontal
-            ? CGRect(origin: crisp(frame.midX, frame.midY - length / 2), size: CGSize(width: 1, height: length))
-            : CGRect(origin: crisp(frame.midX - length / 2, frame.midY), size: CGSize(width: length, height: 1))
-        paint(mark, look, bright: 0.255, dim: 0.16)
+        setMark {
+            mark.isHidden = false
+            if look.dress?.paintMark(self, spot) == true { return }
+            let length = metrics.separatorLength
+            mark.cornerRadius = 0
+            mark.frame = edge.isHorizontal
+                ? CGRect(origin: crisp(frame.midX, frame.midY - length / 2), size: CGSize(width: 1, height: length))
+                : CGRect(origin: crisp(frame.midX - length / 2, frame.midY), size: CGSize(width: length, height: 1))
+            paint(mark, look, bright: 0.255, dim: 0.16)
+        }
+    }
+
+    /// A mark that can't be seen yet has no place, or the one from last time. It must not travel
+    /// from there, so it gets its place at once.
+    /// - Returns: whether it wasn't there before.
+    @discardableResult private func setMark(_ paint: () -> Void) -> Bool {
+        guard mark.isHidden || mark.bounds.isEmpty else { paint(); return false }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        paint()
+        CATransaction.commit()
+        return true
     }
 
     /// The blend is not public. Without it the marks are painted normally.

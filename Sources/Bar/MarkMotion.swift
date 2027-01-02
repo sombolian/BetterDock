@@ -18,4 +18,16 @@ enum MarkMotion {
         change()
         CATransaction.commit()
     }
+
+    /// The mark of an app that has just been opened: a dot that grows out of its own middle.
+    static func appear(_ mark: CALayer) {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let grow = CABasicAnimation(keyPath: "transform.scale"), fade = CABasicAnimation(keyPath: "opacity"), both = CAAnimationGroup()
+        (grow.fromValue, grow.toValue) = (0.2, 1)
+        (fade.fromValue, fade.toValue) = (0, 1)
+        both.animations = [grow, fade]
+        both.duration = 0.24
+        both.timingFunction = curve
+        mark.add(both, forKey: "appear")
+    }
 }

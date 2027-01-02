@@ -33,6 +33,7 @@ import QuartzCore
         colors()
         sweep()
         marks()
+        opening()
         print("Appearance tests passed")
     }
 
@@ -287,6 +288,55 @@ import QuartzCore
             show(2)
             precondition(mark(2).animation(forKey: "bounds") != nil && mark(2).bounds.width == before.0)
         }
+    }
+
+    /// The mark of an app that is opened appears where it belongs. It flew in from the corner of
+    /// the screen once, or from where the app's icon was when it last ran.
+    static func opening() {
+        for style in [BarStyle.ID.mac, .shelf] { for edge in [DockEdge.bottom, .left] {
+            let p = DockPreferences(store: nil)
+            p.apply(DockLook(style: style))
+            let pins = [AppleLayout.finder, app("A"), app("B")]
+            let view = BarView(frame: CGRect(x: 0, y: 0, width: 1512, height: 900))
+            var now: [DockTile] = [], bar: BarLayout!
+            func show(_ running: [RunningApp], front: pid_t) {
+                now = DockTiles.build(pins: pins, widgets: [], running: running, front: front)
+                bar = layout(now, edge, style, p.barOptions(for: now))
+                view.show(now, layout: bar, origin: .zero, preferences: p, trashIsFull: false, animated: true)
+                CATransaction.flush()
+            }
+            func layers() -> [DockTile.ID: TileLayer] { Mirror(reflecting: view).children.first { $0.label == "layers" }!.value as! [DockTile.ID: TileLayer] }
+            func check(_ name: String, _ note: String) {
+                let tile = now.first { $0.name == name }!, mark = layers()[tile.id]!.mark, slot = bar.slot(tile.id)!.frame
+                precondition(!mark.isHidden && (edge.isHorizontal ? abs(mark.frame.midX - slot.midX) : abs(mark.frame.midY - slot.midY)) <= 0.5, "\(style) \(edge), \(note): under its icon")
+                for key in ["position", "bounds"] { precondition(mark.animation(forKey: key) == nil, "\(style) \(edge), \(note): its \(key) is animated, so it comes from somewhere else") }
+                if let from = mark.animation(forKey: "appear") as? CAAnimationGroup { precondition(from.duration <= 0.3) } else if note != "a new icon" { preconditionFailure("\(style) \(edge), \(note): it is there all of a sudden") }
+            }
+            show([running(9, "Z")], front: 9)
+            let stage = Self.renderer(view)
+            defer { stage.layer = nil }
+            func settle() { usleep(350_000); CATransaction.flush(); layers().values.forEach { $0.mark.removeAllAnimations() } }
+            settle()
+            show([running(9, "Z"), running(1, "B")], front: 1)
+            check("B", "opened for the first time")
+            settle()
+            // Quit, and by the time it is opened again its icon is somewhere else.
+            show([running(9, "Z")], front: 9)
+            settle()
+            show([running(9, "Z"), running(8, "Y"), running(7, "X")], front: 9)
+            settle()
+            show([running(9, "Z"), running(8, "Y"), running(7, "X"), running(2, "B")], front: 2)
+            check("B", "opened again")
+            settle()
+            // One that isn't kept in the Dock brings its icon along.
+            show([running(9, "Z"), running(8, "Y"), running(7, "X"), running(2, "B"), running(3, "N")], front: 3)
+            check("N", "a new icon")
+            settle()
+            // The line in front of the folders, when there was none.
+            let line = DockTiles.build(pins: pins + [DockPin(id: "f", kind: .folder, name: "Papers", url: URL(fileURLWithPath: "/tmp"))], widgets: [], running: [], front: 9)
+            view.show(line, layout: layout(line, edge, style, p.barOptions(for: line)), origin: .zero, preferences: p, trashIsFull: false, animated: true)
+            CATransaction.flush()
+        } }
     }
 
     static func sweep() {
