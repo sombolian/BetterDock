@@ -6,6 +6,8 @@ enum LiveActivity: Hashable {
     /// When nothing else goes on.
     case time
     case music, timer
+    /// A timer of Apple's Clock or of Siri.
+    case clockTimer
     /// Something that has just happened, when it is shown in a shape of its own.
     case moment
 }
@@ -40,7 +42,8 @@ final class LiveCenter: LiveSource {
         var track: Track?
         var isPlaying = false
         var timer = Clock.idle
-        var timerMinutes = 0
+        var timerLength: TimeInterval = 0
+        var hasClockTimer = false
         var power = PowerState()
         var output = ""
         var isBuiltIn = true
@@ -73,6 +76,8 @@ final class LiveCenter: LiveSource {
             NowPlaying.shared.$playback.map { _ in }.eraseToAnyPublisher(), TimerCenter.shared.$countdown.map { _ in }.eraseToAnyPublisher(),
             BatteryMonitor.shared.$state.map { _ in }.eraseToAnyPublisher(), VolumeMonitor.shared.$state.map { _ in }.eraseToAnyPublisher()]
         Publishers.MergeMany(changes).sink { [weak self] in self?.lookSoon() }.store(in: &sinks)
+        ClockTimers.shared.$entry.map { $0 != nil }.removeDuplicates().sink { [weak self] _ in self?.lookSoon() }.store(in: &sinks)
+        ClockTimers.shared.rang = { MomentSources.shared.happened.send(.timer(length: $0)) }
         MomentSources.shared.happened.sink { [weak self] in self?.hear($0) }.store(in: &sinks)
     }
 
@@ -94,7 +99,8 @@ final class LiveCenter: LiveSource {
         #endif
         let playback = NowPlaying.shared.playback, battery = BatteryMonitor.shared.state, sound = VolumeMonitor.shared.state
         let timer: Snapshot.Clock = switch TimerCenter.shared.countdown.phase { case .ready: .idle; case .running, .paused: .active; case .done: .done }
-        take(Snapshot(track: playback?.track, isPlaying: playback?.isPlaying == true, timer: timer, timerMinutes: Int(TimerCenter.shared.countdown.length / 60), power: battery,
+        take(Snapshot(track: playback?.track, isPlaying: playback?.isPlaying == true, timer: timer, timerLength: TimerCenter.shared.countdown.length,
+                      hasClockTimer: ClockTimers.shared.entry != nil, power: battery,
                       output: sound.device, isBuiltIn: sound.isBuiltIn, volume: sound.level.map(Double.init), isMuted: sound.isMuted))
     }
 
@@ -117,6 +123,7 @@ final class LiveCenter: LiveSource {
         if state.timer == .done { result.append(.timer) }
         if state.isPlaying { result.append(.music) }
         if state.timer == .active { result.append(.timer) }
+        if state.hasClockTimer { result.append(.clockTimer) }
         // A song on hold is still there, until its player is closed.
         if state.track != nil, !state.isPlaying { result.append(.music) }
         return result + [.time]
@@ -132,7 +139,7 @@ final class LiveCenter: LiveSource {
             if !new.power.isPluggedIn, low.contains(where: { now <= $0 && before > $0 }) { return .low(now) }
             if new.power.isLowPower != old.power.isLowPower { return .saving(new.power.isLowPower, percent: now) }
         }
-        if new.timer == .done, old.timer != .done { return .timer(minutes: new.timerMinutes) }
+        if new.timer == .done, old.timer != .done { return .timer(length: new.timerLength) }
         // Taking headphones off is no news.
         if new.output != old.output { return old.output.isEmpty || new.output.isEmpty || new.isBuiltIn ? nil : .output(new.output) }
         if new.isPlaying, let track = new.track, track != old.track || !old.isPlaying && old.track == nil { return .song(title: track.title, artist: track.artist) }

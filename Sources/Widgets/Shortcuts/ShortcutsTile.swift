@@ -15,12 +15,12 @@ struct ShortcutsTile: View {
             } else {
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(zip(CardButton.all(.shortcuts, look.form, in: size), names)), id: \.1) { button, name in
-                        CardKey(button: button, isKey: true, isOn: library.running.contains(name)) {
+                        CardKey(button: button, plate: .capsule, tint: library.running.contains(name) ? .accentColor : nil) {
                             HStack(spacing: side * 0.04) {
                                 if library.failed.contains(name) { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Paint.orange) }
                                 Text(name).lineLimit(1)
                             }
-                            .font(.system(size: side * (look.form == .tall ? 0.135 : 0.155), weight: .medium)).padding(.horizontal, side * 0.07)
+                            .font(.system(size: side * (look.form == .tall ? 0.14 : 0.18), weight: .medium)).padding(.horizontal, side * 0.07)
                         }
                     }
                 }

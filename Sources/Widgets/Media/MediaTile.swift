@@ -9,14 +9,18 @@ struct MediaTile: View {
         CardPlate { size, side in
             let playback = media.playback
             ZStack(alignment: .topLeading) {
-                let inset = look.form == .tall ? 0.16 : 0.155, cover = 1 - inset * 2
-                CoverPicture(artwork: media.artwork, side: side * cover).offset(x: side * inset, y: side * inset)
+                let inset = look.form == .tall ? 0.09 : 0.1, left = look.form == .tall ? 0.09 : 0.04, cover = 1 - inset * 2
+                CoverPicture(artwork: media.artwork, side: side * cover).offset(x: side * left, y: side * inset)
+                    .shadow(color: .black.opacity(0.28), radius: side * 0.03, y: side * 0.02)
                 if look.form != .tall {
-                    let width = look.form == .wide ? 1.42 : 1.04
-                    CardWords(title: playback?.track.title ?? "Nothing playing", detail: playback?.track.artist ?? media.target?.name, side: side, size: 0.19, detailSize: 0.16)
-                        .frame(width: side * width, height: side * (showsTime ? 0.62 : cover), alignment: .leading)
-                        .offset(x: side * 0.95, y: side * inset)
-                    if showsTime, let playback { SongProgress(playback: playback, width: side * width, height: side * 0.036).offset(x: side * 0.95, y: side * 0.8) }
+                    let width = look.form == .wide ? 1.52 : 0.9
+                    VStack(alignment: .leading, spacing: side * 0.02) {
+                        FadingLine(text: playback?.track.title ?? "Nothing playing", size: side * 0.225, weight: .semibold, room: side * width)
+                        if let detail = playback?.track.artist ?? media.target?.name { FadingLine(text: detail, size: side * 0.195, weight: .medium, room: side * width).foregroundStyle(.secondary) }
+                    }
+                        .frame(width: side * width, height: side * (showsTime ? 0.68 : cover), alignment: .leading)
+                        .offset(x: side * 1.0, y: side * inset)
+                    if showsTime, let playback { SongProgress(playback: playback, width: side * width, height: side * 0.05).offset(x: side * 1.0, y: side * 0.82) }
                 }
                 ForEach(CardButton.all(.media, look.form, in: size), id: \.action) { button in
                     CardKey(button: button) { glyph(button.action, side) }
@@ -32,9 +36,9 @@ struct MediaTile: View {
 
     @ViewBuilder private func glyph(_ action: CardAction, _ side: CGFloat) -> some View {
         switch action {
-        case .player(.previous): Image(systemName: "chevron.backward").font(.system(size: side * 0.15, weight: .semibold))
-        case .player(.next): Image(systemName: "chevron.forward").font(.system(size: side * 0.15, weight: .semibold))
-        default: Image(systemName: media.playback?.isPlaying == true ? "pause.fill" : "play.fill").font(.system(size: side * 0.19))
+        case .player(.previous): Image(systemName: "backward.fill").font(.system(size: side * 0.175))
+        case .player(.next): Image(systemName: "forward.fill").font(.system(size: side * 0.175))
+        default: Image(systemName: media.playback?.isPlaying == true ? "pause.fill" : "play.fill").font(.system(size: side * 0.27))
         }
     }
 }

@@ -260,7 +260,7 @@ final class BarView: NSView {
     }
 
     private func place(_ widget: DockWidget, _ tile: DockTile, at frame: CGRect, animated: Bool) {
-        let look = CardLook(form: layout?.metrics.cardForm ?? .wide, isFlat: taskbar != nil, isClear: preferences?.material == .clear && hasMaterial)
+        let look = CardLook(form: layout?.metrics.form(of: widget) ?? .wide, isFlat: taskbar != nil, isClear: preferences?.material == .clear && hasMaterial)
         let host = widgets[tile.id] ?? {
             let host = WidgetHost(widget, look: look)
             widgetHost.addSubview(host)

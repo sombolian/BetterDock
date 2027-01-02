@@ -11,8 +11,8 @@ struct ControlsTile: View {
         CardPlate { size, side in
             ZStack(alignment: .topLeading) {
                 ForEach(Array(zip(CardButton.all(.controls, look.form, in: size), options.controls)), id: \.1) { button, control in
-                    CardKey(button: button, isKey: true, isOn: isOn(control)) {
-                        Image(systemName: control.symbol).font(.system(size: side * 0.16, weight: .medium))
+                    CardKey(button: button, plate: .round, tint: isOn(control) ? control.tint : nil) {
+                        Image(systemName: control.symbol).font(.system(size: button.frame.width * 0.4, weight: .semibold))
                     }
                 }
             }

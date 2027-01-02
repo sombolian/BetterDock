@@ -20,13 +20,12 @@ struct WeatherTile: View {
                 }
                 .fixedSize()
             } else {
-                HStack(spacing: side * (look.form == .wide ? 0.13 : 0.06)) {
-                    symbol.font(.system(size: side * 0.42)).frame(width: side * 0.56)
-                    if let degrees { Text(degrees).font(.system(size: side * 0.39, weight: .semibold)).monospacedDigit().fixedSize() }
+                HStack(spacing: side * (look.form == .wide ? 0.15 : 0.08)) {
+                    symbol.font(.system(size: side * 0.5)).frame(width: side * 0.66)
+                    if let degrees { Text(degrees).font(.system(size: side * 0.42, weight: .semibold)).monospacedDigit().fixedSize() }
                     if look.form == .wide { words(moment, side) }
                 }
-                .padding(.horizontal, side * (look.form == .wide ? 0.16 : 0.08))
-                .frame(maxWidth: .infinity, alignment: look.form == .wide ? .leading : .center)
+                .padding(.horizontal, side * 0.05)
             }
         }
         .modifier(Loads(isOn: !isInGallery, center: center))
@@ -36,7 +35,7 @@ struct WeatherTile: View {
         if let moment {
             let today = center.report?.days(from: ticker.now, count: 1).first
             let range = today.map { "\(Temperature.text($0.low, fahrenheit: options.usesFahrenheit)) to \(Temperature.text($0.high, fahrenheit: options.usesFahrenheit))" }
-            CardWords(title: Sky(code: moment.code).name(isDay: moment.isDay), detail: range, side: side, size: 0.185)
+            CardWords(title: Sky(code: moment.code).name(isDay: moment.isDay), detail: range, side: side, size: 0.215)
         } else {
             CardWords(title: options.place == nil ? "Weather" : options.place?.name ?? "", detail: options.place == nil ? "Choose a city" : "Loading", side: side)
         }

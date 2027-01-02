@@ -80,6 +80,9 @@ struct BarMetrics: Equatable {
     /// The short side of a widget's card. nil: a little less than an icon.
     var ownCard: CGFloat?
     var cardForm = CardForm.wide
+    /// Those that had to get shorter in a bar of wide ones.
+    var short = Set<DockWidget>()
+    func form(of widget: DockWidget) -> CardForm { cardForm == .wide && short.contains(widget) ? .narrow : cardForm }
     var card: CGFloat { ownCard ?? icon * CardSize.side }
 
     /// The same bar with `extra` points more on every side of the icons.
@@ -97,7 +100,7 @@ struct BarMetrics: Equatable {
     /// What a tile shows: an icon, or a widget's card in whole points.
     func body(of kind: DockTile.Kind) -> CGSize {
         guard case .widget(let widget) = kind else { return CGSize(width: icon, height: icon) }
-        let size = CardSize.size(widget, cardForm, side: card)
+        let size = CardSize.size(widget, form(of: widget), side: card)
         return CGSize(width: size.width.rounded(), height: size.height.rounded())
     }
 
@@ -105,7 +108,7 @@ struct BarMetrics: Equatable {
         switch kind {
         case .separator, .line: separatorSlot
         case .spacer: spacerSlot
-        case .widget(let widget): card * CardSize.length(widget, cardForm) + icon * CardSize.gap
+        case .widget(let widget): card * CardSize.length(widget, form(of: widget)) + icon * CardSize.gap
         default: pitch
         }
     }

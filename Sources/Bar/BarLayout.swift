@@ -52,10 +52,11 @@ struct BarLayout: Equatable {
             return
         }
         let available = edge.isHorizontal ? area.width : area.height
-        var form = edge.isHorizontal ? CardForm.wide : .tall
+        let form = edge.isHorizontal ? CardForm.wide : .tall
+        var short = Set<DockWidget>()
         func measure(_ icon: CGFloat) -> (BarMetrics, CGFloat) {
             var metrics = style.metrics(icon)
-            metrics.cardForm = form
+            (metrics.cardForm, metrics.short) = (form, short)
             metrics.pitch += options.spacing
             if let gap = options.edgeGap, style.options.contains(.edgeGap) { metrics.edgeGap = gap }
             metrics = metrics.padded(options.padding)
@@ -64,9 +65,11 @@ struct BarLayout: Equatable {
         var icon = options.iconSize
         var (metrics, length) = measure(icon)
         let room = available - 10
-        // What a card says can be shorter. Icons only get smaller when that isn't enough.
-        if length > room, form == .wide {
-            form = .narrow
+        // What a card says can be shorter: one after the other, as far as it takes. Icons only
+        // get smaller when that isn't enough.
+        let widgets = Set(tiles.compactMap { if case .widget(let widget) = $0.kind { widget } else { nil } })
+        for widget in CardSize.yielding where form == .wide && length > room && widgets.contains(widget) {
+            short.insert(widget)
             (metrics, length) = measure(icon)
         }
         for _ in 0..<6 where length > room {

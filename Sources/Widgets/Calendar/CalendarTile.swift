@@ -10,21 +10,21 @@ struct CalendarTile: View {
             if look.form == .wide {
                 HStack(spacing: 0) {
                     ForEach(WeekStrip.days(of: day.today), id: \.date) { item in
-                        VStack(spacing: side * 0.05) {
-                            Text(item.letter).font(.system(size: side * 0.145, weight: .semibold)).foregroundStyle(.secondary)
-                            Text(item.number).font(.system(size: side * 0.215, weight: item.isToday ? .bold : .medium)).monospacedDigit()
+                        VStack(spacing: side * 0.03) {
+                            Text(item.letter).font(.system(size: side * 0.17, weight: .semibold)).foregroundStyle(.secondary)
+                            Text(item.number).font(.system(size: side * 0.245, weight: item.isToday ? .bold : .medium)).monospacedDigit()
                                 .foregroundStyle(item.isToday ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                                .frame(width: side * 0.37, height: side * 0.37)
+                                .frame(width: side * 0.43, height: side * 0.43)
                                 .background { if item.isToday { Circle().fill(Paint.red) } }
                         }
-                        .frame(width: side * 0.385)
+                        .frame(width: side * 0.405)
                     }
                 }
             } else {
                 VStack(spacing: -side * 0.02) {
                     Text(day.today.formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                        .font(.system(size: side * 0.18, weight: .semibold)).tracking(side * 0.012).foregroundStyle(Color(rgb: 0xFF6259)).lineLimit(1)
-                    Text(day.today.formatted(.dateTime.day(.defaultDigits))).font(.system(size: side * 0.46, weight: .medium)).monospacedDigit()
+                        .font(.system(size: side * 0.215, weight: .semibold)).tracking(side * 0.012).foregroundStyle(Color(rgb: 0xFF6259)).lineLimit(1)
+                    Text(day.today.formatted(.dateTime.day(.defaultDigits))).font(.system(size: side * 0.54, weight: .medium)).monospacedDigit()
                 }
                 .fixedSize()
             }

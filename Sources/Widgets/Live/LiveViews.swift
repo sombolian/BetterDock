@@ -24,13 +24,13 @@ enum LiveContent: Equatable {
         }
     }
 
-    static let biggest = stack(.music, [.music, .timer, .time])
+    static let biggest = stack(.music, [.music, .timer, .clockTimer, .time])
 
     var size: CGSize {
         switch self {
         case .news: CGSize(width: 312, height: 64)
         case .open(.music, _): CGSize(width: 364, height: 178)
-        case .open(.timer, _): CGSize(width: 364, height: 98)
+        case .open(.timer, _), .open(.clockTimer, _): CGSize(width: 364, height: 98)
         case .open(_, let isAlone): CGSize(width: 364, height: isAlone ? 172 : 88)
         }
     }
@@ -47,6 +47,7 @@ struct LiveStageView: View {
             case .news(let shown): LiveNews(shown: shown)
             case .open(.music, _): LiveMusic()
             case .open(.timer, _): LiveTimer()
+            case .open(.clockTimer, _): LiveClockTimer()
             case .open(_, let isAlone): LiveDay(isAlone: isAlone)
             }
         }
@@ -220,7 +221,6 @@ private struct LiveTimer: View {
             if let end = countdown.end {
                 TimelineView(.periodic(from: end.addingTimeInterval(-countdown.length), by: 1)) { face(countdown, $0.date) }
             } else { face(countdown, Date()) }
-            Spacer(minLength: 0)
             LiveKey(symbol: countdown.phase == .done ? "arrow.clockwise" : "xmark", name: "Reset", size: 15, tint: nil) { center.reset() }
                 .background { Circle().fill(.white.opacity(0.12)) }.opacity(countdown.phase == .ready ? 0 : 1)
             if countdown.phase != .done {
@@ -230,15 +230,46 @@ private struct LiveTimer: View {
         .padding(.horizontal, 20)
     }
 
-    private func face(_ countdown: Countdown, _ now: Date) -> some View {
+    private func face(_ countdown: Countdown, _ now: Date) -> some View { TimerFace(countdown: countdown, now: now, name: "\(countdown.span) timer") }
+}
+
+/// What both kinds of timers look like when they are big.
+private struct TimerFace: View {
+    var countdown: Countdown
+    var now: Date
+    var name: String
+
+    var body: some View {
         HStack(spacing: 15) {
             TimerRing(countdown: countdown, now: now, width: 5.5).frame(width: 58, height: 58)
                 .overlay { Image(systemName: countdown.phase == .done ? "bell.fill" : "timer").font(.system(size: 20, weight: .medium)).foregroundStyle(Paint.orange) }
             VStack(alignment: .leading, spacing: 0) {
                 Text(countdown.phase == .done ? "Done" : Countdown.text(countdown.left(at: now))).font(.system(size: 30, weight: .medium)).monospacedDigit().fixedSize()
-                Text("\(Int(countdown.length / 60)) min timer").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6)).fixedSize()
+                Text(name).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
             }
         }
+        // All the room there is. A spacer beside it would take half of it from the text.
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A timer of Apple's Clock. macOS lets nobody else pause it, so the button leads there.
+private struct LiveClockTimer: View {
+    @ObservedObject private var center = ClockTimers.shared
+
+    var body: some View {
+        let entry = center.entry ?? center.last
+        HStack(spacing: 15) {
+            if let entry {
+                let name = entry.countdown.isPaused ? "Paused in Clock" : entry.title.isEmpty ? "\(entry.countdown.span) timer in Clock" : entry.title
+                if let end = entry.countdown.end {
+                    TimelineView(.periodic(from: end.addingTimeInterval(-entry.countdown.length), by: 1)) { TimerFace(countdown: entry.countdown, now: $0.date, name: name) }
+                } else { TimerFace(countdown: entry.countdown, now: Date(), name: name) }
+            } else { Spacer(minLength: 0) }
+            LiveKey(symbol: "arrow.up.forward", name: "Open Clock", size: 15, tint: nil) { NSWorkspace.shared.openApp("com.apple.clock") }
+                .background { Circle().fill(.white.opacity(0.12)) }
+        }
+        .padding(.horizontal, 20)
     }
 }
 

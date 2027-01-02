@@ -15,15 +15,20 @@ struct TimerTile: View {
                         .overlay { Text(isDone ? "0" : text.value).font(.system(size: side * 0.28, weight: .semibold)).monospacedDigit() }
                         .offset(x: side * 0.15, y: side * 0.16)
                 } else {
-                    ring.frame(width: side * 0.6, height: side * 0.6).offset(x: side * 0.19, y: side * 0.2)
+                    let picture = look.form == .wide ? CardText.picture : 0.6
+                    ring.frame(width: side * picture, height: side * picture).offset(x: side * 0.05, y: side * (1 - picture) / 2)
+                        .overlay(alignment: .topLeading) {
+                            Image(systemName: isDone ? "bell.fill" : "timer").font(.system(size: side * 0.27, weight: .medium)).foregroundStyle(Paint.orange)
+                                .frame(width: side * picture, height: side).offset(x: side * 0.05)
+                        }
                     CardWords(title: isDone ? "Done" : "\(text.value) \(text.unit)", detail: look.form == .wide ? state(countdown) : nil, side: side,
-                              size: look.form == .wide ? 0.25 : 0.215)
-                        .frame(width: side * (look.form == .wide ? 0.95 : 0.66), height: side, alignment: .leading)
-                        .offset(x: side * (look.form == .wide ? 0.96 : 0.9))
+                              size: look.form == .wide ? 0.3 : 0.25)
+                        .monospacedDigit().frame(width: side * (look.form == .wide ? 1.1 : 0.92), height: side, alignment: .leading)
+                        .offset(x: side * (look.form == .wide ? 0.98 : 0.75))
                 }
                 ForEach(CardButton.all(.timer, look.form, in: size), id: \.action) { button in
-                    CardKey(button: button, isKey: true) {
-                        Image(systemName: isDone ? "stop.fill" : countdown.isRunning ? "pause.fill" : "play.fill").font(.system(size: side * 0.17))
+                    CardKey(button: button, plate: .round) {
+                        Image(systemName: isDone ? "stop.fill" : countdown.isRunning ? "pause.fill" : "play.fill").font(.system(size: side * 0.21))
                     }
                 }
             }

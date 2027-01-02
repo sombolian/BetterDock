@@ -12,15 +12,15 @@ struct BatteryTile: View {
                     BatteryRing(state: state, width: side * 0.075)
                     Text(percent ?? "–").font(.system(size: side * (state.percent == 100 ? 0.25 : 0.3), weight: .semibold)).monospacedDigit()
                 }
-                .frame(width: side * 0.74, height: side * 0.74)
+                .frame(width: side * 0.82, height: side * 0.82)
             } else {
-                HStack(spacing: side * (look.form == .wide ? 0.17 : 0.11)) {
-                    BatteryRing(state: state, width: side * 0.075).frame(width: side * 0.6, height: side * 0.6)
-                        .overlay { Image(systemName: "laptopcomputer").font(.system(size: side * 0.19, weight: .medium)).foregroundStyle(.secondary) }
-                    CardWords(title: percent.map { $0 + "%" } ?? "–", detail: look.form == .wide ? state.brief : nil, side: side, size: 0.27).fixedSize(horizontal: look.form != .wide, vertical: false)
+                HStack(spacing: side * (look.form == .wide ? CardText.gap : 0.13)) {
+                    BatteryRing(state: state, width: side * 0.08).frame(width: side * CardText.picture, height: side * CardText.picture)
+                        .overlay { Image(systemName: "laptopcomputer").font(.system(size: side * 0.24, weight: .medium)).foregroundStyle(.secondary) }
+                    CardWords(title: percent.map { $0 + "%" } ?? "–", detail: look.form == .wide ? state.brief : nil, side: side, size: look.form == .wide ? CardText.figure : 0.31)
+                        .monospacedDigit().fixedSize(horizontal: look.form != .wide, vertical: false)
                 }
-                .padding(.horizontal, side * (look.form == .wide ? 0.19 : 0.1))
-                .frame(maxWidth: .infinity, alignment: look.form == .wide ? .leading : .center)
+                .padding(.horizontal, side * 0.06)
             }
         }
         .watches(monitor)

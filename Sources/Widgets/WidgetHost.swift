@@ -90,6 +90,8 @@ final class WidgetHost: NSView {
 
     private func shade() {
         guard let layer = veil.layer else { return }
+        // Its keys light up by themselves, and there is nothing else on it.
+        let isLit = isLit && widget != .controls && widget != .shortcuts
         let isDark = look.isClear || effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let (gray, opacity): (CGFloat, Float) = isPressed ? (0, 0.22) : isDark ? (1, isLit ? 0.09 : 0) : (0, isLit ? 0.06 : 0)
         // Comes at once and leaves softly.

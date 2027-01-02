@@ -1,5 +1,6 @@
 import AppKit
 import IOKit.pwr_mgt
+import SwiftUI
 
 /// What the four keys of the Controls card can be.
 enum CardControl: String, Codable, CaseIterable, Identifiable {
@@ -31,6 +32,16 @@ enum CardControl: String, Codable, CaseIterable, Identifiable {
         case .screenshot: "camera.viewfinder"
         case .lock: "lock.fill"
         case .sleep: "powersleep"
+        }
+    }
+
+    /// While it is on. Each has its own, as in Control Centre, so one knows them without looking closely.
+    var tint: Color {
+        switch self {
+        case .dark: Color(rgb: 0x6E6BF2)
+        case .mute: Paint.red
+        case .awake: Paint.orange
+        default: Paint.blue
         }
     }
 

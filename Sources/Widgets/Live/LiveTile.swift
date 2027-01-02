@@ -35,7 +35,7 @@ struct LiveTile: View {
         // On clear glass anything can be behind it.
         .shadow(color: .black.opacity(look.isClear ? 0.55 : 0), radius: 2, y: 0.5)
         .watches(center).watches(NowPlaying.shared).watches(TimerCenter.shared).watches(BatteryMonitor.shared).watches(VolumeMonitor.shared).watches(MinuteTicker.shared)
-        .watches(MomentSources.shared).watches(NetworkMonitor.shared)
+        .watches(ClockTimers.shared).watches(MomentSources.shared).watches(NetworkMonitor.shared)
     }
 }
 
@@ -52,7 +52,21 @@ private struct LiveFace: View {
     @ObservedObject private var media = NowPlaying.shared
     @ObservedObject private var timer = TimerCenter.shared
     @ObservedObject private var ticker = MinuteTicker.shared
+    @ObservedObject private var battery = BatteryMonitor.shared
+    @ObservedObject private var clock = ClockTimers.shared
     @Environment(\.colorScheme) private var scheme
+
+    private func charge(_ percent: Int) -> some View {
+        BatteryRing(state: battery.state, width: side * 0.07).frame(width: side * 0.7, height: side * 0.7)
+            .overlay { Text("\(percent)").font(.system(size: side * (percent == 100 ? 0.21 : 0.25), weight: .semibold)).monospacedDigit() }
+            .accessibilityLabel("Battery \(percent)%")
+    }
+
+    /// Of the two kinds of timers, the one this face is about.
+    private var shown: (countdown: Countdown, now: Date) {
+        if activity == .clockTimer, let entry = clock.entry ?? clock.last { return (entry.countdown, clock.now) }
+        return (timer.countdown, timer.now)
+    }
 
     private var isOnHold: Bool { media.playback?.isPlaying != true }
 
@@ -61,7 +75,12 @@ private struct LiveFace: View {
             if form == .tall {
                 VStack(spacing: side * 0.12) { picture; lines(alignment: .center) }
             } else {
-                HStack(spacing: side * 0.19) { picture; lines(alignment: activity == .time ? .center : .leading) }
+                HStack(spacing: side * (activity == .time ? 0.36 : 0.19)) {
+                    picture
+                    lines(alignment: activity == .time ? .center : .leading)
+                    // The time alone would stand in a wide empty place.
+                    if activity == .time, form == .wide, let percent = battery.state.percent { charge(percent) }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -81,7 +100,8 @@ private struct LiveFace: View {
                 }
                 // A little depth, as every icon next to it has.
                 .shadow(color: .black.opacity(0.28), radius: side * 0.03, y: side * 0.02)
-        case .timer: TimerRing(countdown: timer.countdown, now: timer.now, width: side * 0.08).frame(width: side * 0.68, height: side * 0.68)
+        case .timer, .clockTimer: TimerRing(countdown: shown.countdown, now: shown.now, width: side * 0.08).frame(width: side * CardText.picture, height: side * CardText.picture)
+                .overlay { Image(systemName: shown.countdown.phase == .done ? "bell.fill" : "timer").font(.system(size: side * 0.27, weight: .medium)).foregroundStyle(Paint.orange) }
         default: EmptyView()
         }
     }
@@ -92,10 +112,10 @@ private struct LiveFace: View {
             case .music where !isOnHold:
                 name(media.playback?.track.title ?? "")
                 WaveBars(color: wave, isPlaying: true).frame(width: side * 0.44, height: side * 0.26)
-            case .timer:
-                let text = Countdown.brief(timer.countdown.left(at: timer.now)), isDone = timer.countdown.phase == .done
+            case .timer, .clockTimer:
+                let text = Countdown.brief(shown.countdown.left(at: shown.now)), isDone = shown.countdown.phase == .done
                 big(isDone ? "Done" : "\(text.value) \(text.unit)")
-                small(isDone ? "Timer" : timer.countdown.isPaused ? "Paused" : "left")
+                small(isDone ? "Timer" : shown.countdown.isPaused ? "Paused" : "left")
             default:
                 big(ClockText.digits(ticker.now).hour + ":" + ClockText.digits(ticker.now).minute)
                 small(ticker.now.formatted(.dateTime.weekday(.abbreviated)) + " " + ticker.now.formatted(.dateTime.day(.defaultDigits)))
@@ -124,13 +144,15 @@ private struct LiveBubble: View {
     var activity: LiveActivity
     var side: CGFloat
     @ObservedObject private var timer = TimerCenter.shared
+    @ObservedObject private var clock = ClockTimers.shared
 
     var body: some View {
         switch activity {
         case .music: LiveCover(side: side * 0.68, radius: 0.2)
         default:
-            TimerRing(countdown: timer.countdown, now: timer.now, width: side * 0.07).frame(width: side * 0.68, height: side * 0.68)
-                .overlay { Text(Countdown.brief(timer.countdown.left(at: timer.now)).value).font(.system(size: side * 0.24, weight: .semibold)).monospacedDigit() }
+            let isClock = activity == .clockTimer, countdown = isClock ? (clock.entry ?? clock.last)?.countdown ?? timer.countdown : timer.countdown, now = isClock ? clock.now : timer.now
+            TimerRing(countdown: countdown, now: now, width: side * 0.07).frame(width: side * 0.68, height: side * 0.68)
+                .overlay { Text(Countdown.brief(countdown.left(at: now)).value).font(.system(size: side * 0.24, weight: .semibold)).monospacedDigit() }
         }
     }
 }

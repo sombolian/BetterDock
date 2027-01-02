@@ -19,6 +19,12 @@ struct Countdown: Codable, Equatable {
 
     init(minutes: Int) { length = Self.seconds(minutes) }
 
+    /// One that somebody else keeps.
+    init(length: TimeInterval, phase: Phase) { (self.length, self.phase) = (length, phase) }
+
+    /// "25 min", "90 min" or "5 sec", for a timer as a whole.
+    var span: String { length < 60 ? "\(Int(length.rounded())) sec" : length.truncatingRemainder(dividingBy: 3600) < 1 ? "\(Int(length / 3600)) h" : "\(Int((length / 60).rounded())) min" }
+
     private static func seconds(_ minutes: Int) -> TimeInterval { TimeInterval(min(longest, max(1, minutes)) * 60) }
 
     var isRunning: Bool { if case .running = phase { true } else { false } }

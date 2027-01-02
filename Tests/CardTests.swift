@@ -12,6 +12,7 @@ import SwiftUI
         room()
         sides()
         taskbar()
+        columns()
         mouse()
         week()
         words()
@@ -69,14 +70,20 @@ import SwiftUI
     /// Cards get shorter before icons get smaller.
     static func room() {
         let widgets: [DockWidget] = [.live, .media, .controls]
-        var seen: [CardForm] = []
+        var short: [Set<DockWidget>] = []
         for apps in 4...40 {
             let layout = bar(tiles(apps, widgets))
             precondition(layout.bar.width <= area.width - 9, "\(apps) apps: \(layout.bar.width)")
-            if layout.metrics.cardForm == .wide { precondition(layout.metrics.icon == 53, "icons are smaller although cards are wide") }
-            if seen.last != layout.metrics.cardForm { seen.append(layout.metrics.cardForm) }
+            if layout.metrics.short.count < widgets.count { precondition(layout.metrics.icon == 53, "icons are smaller although cards are wide") }
+            if short.last != layout.metrics.short { short.append(layout.metrics.short) }
+            for slot in layout.slots {
+                guard case .widget(let widget) = slot.kind else { continue }
+                let size = CardSize.size(widget, layout.metrics.form(of: widget), side: layout.metrics.card)
+                precondition(abs(slot.icon.width - size.width) <= 0.5, "every card has the place its form needs")
+            }
         }
-        precondition(seen == [.wide, .narrow], "\(seen)")
+        precondition(short == [[], [.controls], [.controls, .media], [.controls, .media, .live]], "one after the other: \(short)")
+        precondition(Set(CardSize.yielding) == Set(DockWidget.allCases) && CardSize.yielding.count == DockWidget.allCases.count)
         precondition(bar(tiles(40, widgets)).metrics.icon < 53)
     }
 
@@ -94,6 +101,28 @@ import SwiftUI
             precondition(!layout.slots.contains { $0.id == DockTiles.widgetsEnd }, "Windows has no line there")
             for slot in layout.slots where !slot.isHidden { precondition(slot.icon.isEmpty || layout.bar.contains(slot.icon), "\(style) \(slot.id) \(slot.icon)") }
         }
+    }
+
+    /// The columns of the processor: always as many, the newest at the right, and nothing in between is lost.
+    static func columns() {
+        let view = LoadBars.Bars(10), colors = [NSColor.green.cgColor, NSColor.orange.cgColor, NSColor.red.cgColor], dot = NSColor.gray.cgColor
+        view.frame = CGRect(x: 0, y: 0, width: 100, height: 30)
+        func heights() -> [CGFloat] { view.bars.dropFirst().prefix(10).map(\.bounds.height) }
+        let start = Date()
+        view.show([], nil, colors, dot: dot)
+        precondition(Set(heights()).count == 1 && view.bars.dropFirst().prefix(10).allSatisfy { $0.backgroundColor == dot && $0.opacity == 1 }, "dots before the first reading")
+        var all: [Double] = []
+        for step in 0..<25 {
+            all.append(Double(step % 11) / 10)
+            view.show(all, start.addingTimeInterval(Double(step) * 5), colors, dot: dot)
+            let seen = heights()
+            precondition(seen.allSatisfy { $0 <= 30.01 && $0 >= 5 }, "\(seen)")
+            let bars = Array(view.bars.dropFirst().prefix(10))
+            precondition(zip(bars, bars.dropFirst()).allSatisfy { $0.position.x < $1.position.x } && bars[0].position.x > 0 && bars[9].position.x < 100, "in a row, and all to be seen")
+            precondition(view.bars.first!.opacity == 0 && view.bars.last!.opacity == 0, "one has left, one waits")
+            if step >= 10 { precondition(seen.last! > 29.9 || step % 11 != 10) }
+        }
+        precondition(LoadBars.color(0.3) == 0 && LoadBars.color(0.7) == 1 && LoadBars.color(0.95) == 2)
     }
 
     // MARK: Mouse

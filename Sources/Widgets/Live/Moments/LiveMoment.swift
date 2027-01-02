@@ -13,7 +13,7 @@ enum LiveMoment: Equatable {
     case online(Bool)
     /// - app: who listens, if macOS says.
     case microphone(Bool, app: String?)
-    case timer(minutes: Int)
+    case timer(length: TimeInterval)
     /// After a longer time away.
     case welcome(hour: Int)
     case song(title: String, artist: String)
@@ -51,7 +51,7 @@ enum LiveMoment: Equatable {
             case .language: .language(.current ?? .english, before: KeyboardLanguage.current == .english ? .init(code: "fr", layout: "French") : .english)
             case .network: .online(true)
             case .microphone: .microphone(true, app: "FaceTime")
-            case .timer: .timer(minutes: WidgetOptions.shared.timerMinutes)
+            case .timer: .timer(length: Double(WidgetOptions.shared.timerMinutes) * 60)
             case .welcome: .welcome(hour: Calendar.current.component(.hour, from: Date()))
             }
         }
@@ -142,7 +142,7 @@ enum LiveMoment: Equatable {
         case .language(let language, _): language.layout == language.name ? "Keyboard" : language.layout
         case .online(let isOnline): isOnline ? "Connected again" : "No internet"
         case .microphone(let isOn, _): isOn ? "Microphone on" : "Microphone off"
-        case .timer(let minutes): "\(minutes) min timer"
+        case .timer(let length): "\(Countdown(length: length, phase: .done).span) timer"
         case .welcome: Date().formatted(.dateTime.weekday(.wide).day(.defaultDigits))
         case .song(_, let artist): artist
         }

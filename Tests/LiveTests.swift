@@ -12,6 +12,8 @@ import SwiftUI
         order()
         moments()
         queue()
+        clockTimers()
+        timerLines()
         sources()
         clock()
         words()
@@ -64,7 +66,7 @@ import SwiftUI
         precondition(told(with { $0.output = "" }, with { ($0.output, $0.isBuiltIn) = ("AirPods Pro", false) }) == nil, "the first look at what was there already")
         precondition(told(quiet, with { $0.volume = 0.55 }) == .volume(0.55, isMuted: false) && told(quiet, with { $0.isMuted = true }) == .volume(0.5, isMuted: true))
         precondition(told(with { $0.volume = nil }, quiet) == nil)
-        precondition(told(with { $0.timer = .active }, with { ($0.timer, $0.timerMinutes) = (.done, 25) }) == .timer(minutes: 25))
+        precondition(told(with { $0.timer = .active }, with { ($0.timer, $0.timerLength) = (.done, 1500) }) == .timer(length: 1500))
         let playing = with { ($0.track, $0.isPlaying) = (song, true) }, paused = with { $0.track = song }
         precondition(told(quiet, playing) == .song(title: song.title, artist: song.artist) && told(playing, with { ($0.track, $0.isPlaying) = (other, true) })?.kind == .song)
         precondition(told(paused, playing) == nil && told(playing, paused) == nil, "pausing and going on is the user's own doing")
@@ -108,6 +110,83 @@ import SwiftUI
         precondition(center.shown == nil)
         wait(0.1)
         precondition(center.shown == nil, "nothing is left waiting")
+    }
+
+    /// Timers of Apple's Clock and of Siri, as its settings hold them.
+    static func clockTimers() {
+        let now = Date()
+        func timer(_ state: Int, _ length: Double, left: Double? = nil, until end: Date? = nil, _ title: String? = nil) -> [String: Any] {
+            var fires: [String: Any] = ["$MTTimerTimeInterval": ["MTTimerTimeInterval": left ?? length]]
+            if let end { fires = ["$MTTimerDate": ["MTTimerTimeDate": end]] }
+            var all: [String: Any] = ["MTTimerState": state, "MTTimerDuration": length, "MTTimerFireTime": fires]
+            all["MTTimerTitle"] = title
+            return ["$MTTimer": all]
+        }
+        func saved(_ timers: [[String: Any]]) -> [String: Any] { ["MTTimers": timers] }
+        func read(_ timers: [[String: Any]]) -> ClockTimers.Entry? { ClockTimers.entry(in: saved(timers), at: now) }
+        precondition(read([]) == nil && ClockTimers.entry(in: nil, at: now) == nil && ClockTimers.entry(in: "nonsense", at: now) == nil && read([["$MTTimer": ["MTTimerState": 3]]]) == nil)
+        precondition(read([timer(1, 300), timer(1, 900, "CURRENT_TIMER")]) == nil, "most of them are only kept for the next time")
+        precondition(read([timer(3, 120, until: now.addingTimeInterval(-3))]) == nil, "over, and the Clock hasn't said so yet")
+        let tea = now.addingTimeInterval(200), eggs = now.addingTimeInterval(90)
+        let running = read([timer(1, 300), timer(3, 300, until: tea, "Tea"), timer(3, 360, until: eggs, "CURRENT_TIMER"), timer(2, 60, left: 12)])!
+        precondition(running.countdown.end == eggs && running.countdown.length == 360 && running.title.isEmpty, "the one that ends first, and nobody called it that")
+        precondition(read([timer(3, 300, until: tea, "Tea")])!.title == "Tea")
+        let paused = read([timer(2, 120, left: 42)])!
+        precondition(paused.countdown.isPaused && paused.countdown.left(at: now.addingTimeInterval(99)) == 42)
+        // Added to while it ran, as Siri can.
+        precondition(read([timer(3, 60, until: now.addingTimeInterval(100))])!.countdown.share(at: now) <= 1)
+        for (length, text) in [(5.0, "5 sec"), (60, "1 min"), (300, "5 min"), (5400, "90 min"), (7200, "2 h")] { precondition(Countdown(length: length, phase: .ready).span == text, "\(length)") }
+
+        precondition(LiveCenter.order(Snapshot(track: song, isPlaying: true, hasClockTimer: true)) == [.music, .clockTimer, .time])
+        precondition(LiveCenter.order(Snapshot(timer: .active, hasClockTimer: true)) == [.timer, .clockTimer, .time], "both kinds at once")
+        precondition(LiveCenter.second([.music, .clockTimer, .time], main: .music) == .clockTimer)
+
+        // The whole way: another program writes its settings, and the card knows without asking.
+        let name = "betterdock.tests.\(UUID().uuidString)", store = UserDefaults(suiteName: name)!, source = ClockTimers(store: store)
+        defer { store.removePersistentDomain(forName: name) }
+        var rang: [TimeInterval] = []
+        source.rang = { rang.append($0) }
+        source.attach()
+        precondition(source.entry == nil)
+        store.set(saved([timer(3, 300, until: Date().addingTimeInterval(250))]), forKey: ClockTimers.key)
+        wait(2) { source.entry != nil }
+        precondition(source.entry?.countdown.isRunning == true, "a timer that was started")
+        store.set(saved([timer(2, 300, left: 240)]), forKey: ClockTimers.key)
+        wait(2) { source.entry?.countdown.isPaused == true }
+        precondition(source.entry?.countdown.isPaused == true, "and paused")
+        store.set(saved([timer(1, 300)]), forKey: ClockTimers.key)
+        wait(2) { source.entry == nil }
+        precondition(source.entry == nil && rang.isEmpty, "and stopped, which is no reason to ring")
+        source.detach()
+        store.set(saved([timer(3, 300, until: Date().addingTimeInterval(250))]), forKey: ClockTimers.key)
+        wait(0.2)
+        precondition(source.entry == nil, "nobody listens any more")
+    }
+
+    /// The line under a big timer says all it has to. It was "2…" once, beside a lot of free room.
+    static func timerLines() {
+        func end(of content: LiveContent) -> Int {
+            let host = NSHostingView(rootView: LiveStageView(content: content).frame(width: content.size.width, height: content.size.height))
+            host.frame = CGRect(origin: .zero, size: content.size)
+            let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false; window.contentView = host
+            defer { window.close() }
+            wait(0.1); host.layoutSubtreeIfNeeded()
+            guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { preconditionFailure() }
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let scale = CGFloat(bitmap.pixelsWide) / content.size.width
+            // Between the ring and the buttons, below the digits.
+            return (95..<236).last { x in (63..<74).contains { y in (bitmap.colorAt(x: Int(CGFloat(x) * scale), y: Int(CGFloat(y) * scale))?.alphaComponent ?? 0) > 0.25 } } ?? 0
+        }
+        defer { TimerCenter.shared.pretend(Countdown(minutes: 25)); ClockTimers.shared.pretend(nil) }
+        for phase in [Countdown.Phase.running(until: Date().addingTimeInterval(900)), .paused(left: 900)] {
+            TimerCenter.shared.pretend(Countdown(length: 1500, phase: phase))
+            let own = end(of: .open(.timer, isAlone: false))
+            precondition(own > 150, "\(own)")
+        }
+        ClockTimers.shared.pretend(.init(countdown: Countdown(length: 300, phase: .running(until: Date().addingTimeInterval(190)))))
+        let apple = end(of: .open(.clockTimer, isAlone: false))
+        precondition(apple > 185, "\(apple)")
     }
 
     static func sources() {
@@ -242,7 +321,7 @@ import SwiftUI
         precondition(stage.isVisible && isHidden)
         for (point, holds) in [(CGPoint(x: pill.midX, y: pill.midY), true), (CGPoint(x: pill.midX, y: far.minY + 1), true), (CGPoint(x: pill.midX, y: -8917), true),
                                (CGPoint(x: stage.frames[0].midX, y: stage.frames[0].midY), true), (CGPoint(x: stage.frames[1].midX, y: stage.frames[1].maxY + 4), true),
-                               (CGPoint(x: pill.minX - 60, y: pill.midY), false), (CGPoint(x: pill.midX, y: stage.frames[2].maxY + 30), false)] {
+                               (CGPoint(x: pill.minX - 60, y: pill.midY), false), (CGPoint(x: pill.midX, y: stage.frames.last!.maxY + 30), false)] {
             precondition(stage.holds(point) == holds, "\(point)")
         }
         stage.close()
