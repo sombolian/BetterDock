@@ -30,6 +30,8 @@ final class WindowFlights {
     /// a moment later, and a click in between must not be misunderstood.
     private struct Landed { var window: WindowInfo; var goal: WindowFlight.Goal; var at: TimeInterval }
 
+    /// Only why, never which window.
+    private static let log = Logger(subsystem: "com.sombolian.betterdock", category: "flight")
     private let engine = WindowEngine.shared
     private let recovery = FlightRecovery()
     private let pictures = FlightPictures()
@@ -168,6 +170,7 @@ final class WindowFlights {
                 return flight(itself!, window, real, FlightStage(shape: shape, picture: picture!), to: goal, taste().duration(of: shape.effect))
             },
             plainly: { [weak self] goal, done in
+                Self.log.notice("macOS \(goal == .tile ? "minimizes" : "restores", privacy: .public): \(landing == nil ? "can't fly" : picture == nil ? "no picture" : "refused", privacy: .public)")
                 switch goal {
                 case .tile: real.minimizePlainly { done($0 == .done) }
                 case .window: self?.engine.performNow(.focus, on: window, completion: done)
@@ -189,7 +192,7 @@ final class WindowFlights {
         let recovery = recovery
         return RealWindow(AXBody(app, window.windowID), home: window.frame, around: .init(lane: { lane.async(execute: $0) }, remember: { home in
             if let home { recovery.note(window.pid, window.windowID, home: home) } else { recovery.forget(window.windowID) }
-        }))
+        }, note: { Self.log.notice("\($0, privacy: .public)") }))
     }
 
     private func flight(_ trip: FlightTrip, _ window: WindowInfo, _ real: RealWindow, _ stage: FlightStage,

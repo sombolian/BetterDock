@@ -27,6 +27,8 @@ final class RealWindow {
         var reachable: (CGRect) -> CGRect = OffStage.reachable
         /// Remembers a window that is off screen, until nil says it is back.
         var remember: (CGRect?) -> Void = { _ in }
+        /// Why something didn't work, for the log.
+        var note: (String) -> Void = { _ in }
     }
 
     /// The place it always ends in.
@@ -49,10 +51,17 @@ final class RealWindow {
 
     private func step(_ done: @escaping (Answer) -> Void, _ work: @escaping () -> Bool) {
         around.lane { [self] in
-            let worked = !body.isGone && work()
-            let answer: Answer = body.isGone ? .gone : worked ? .done : .refused
+            let worked = !isClosed && work()
+            let answer: Answer = isClosed ? .gone : worked ? .done : .refused
             around.main { done(answer) }
         }
+    }
+
+    /// Asked twice. On its way in or out of the Dock, a window can be missing for a moment.
+    private var isClosed: Bool {
+        guard body.isGone else { return false }
+        around.pause(0.04)
+        return body.isGone
     }
 
     private func wait(_ limit: TimeInterval, _ isSo: () -> Bool) -> Bool {
@@ -134,14 +143,31 @@ final class RealWindow {
     // MARK: Out of the tile
 
     /// Minimized, from its place to one off the screen.
+    ///
+    /// An app that was put away a moment ago and is just being brought forward again gives a
+    /// wrong answer now and then: two times out of twelve with Chrome. Taken at its word the
+    /// window would be left to macOS, whose own animation plays then. The picture flies on
+    /// meanwhile, so there is time to ask again.
     func leave(_ done: @escaping (Answer) -> Void) {
         step(done) { [self] in
-            // The picture flies to `home`. If the window belongs elsewhere, it would jump.
-            guard let frame = body.frame, Self.close(frame, home), body.isMinimized == true, let spot = around.spot(home) else { return false }
+            var place: CGPoint?, trouble = "", asked = 0
+            let isReady = wait(0.4) {
+                asked += 1
+                // The picture flies to `home`. If the window belongs elsewhere, it would jump.
+                guard let frame = body.frame else { trouble = "no frame"; return false }
+                guard Self.close(frame, home) else { trouble = "is elsewhere, by \(Int(frame.minX - home.minX)) \(Int(frame.minY - home.minY)) \(Int(frame.width - home.width)) \(Int(frame.height - home.height))"; return false }
+                guard body.isMinimized == true else { trouble = "says it isn't minimized"; return false }
+                place = around.spot(home)
+                if place == nil { trouble = "no room off the screen" }
+                return place != nil
+            }
+            if asked > 1 { around.note("window \(isReady ? "ready after" : "not ready after") \(asked) questions: \(trouble)") }
+            guard isReady, let spot = place else { return false }
             around.remember(home)
             self.spot = spot
             body.move(to: spot)
-            if wait(0.1, { body.frame.map { Self.close($0, CGRect(origin: spot, size: home.size)) } ?? false }) { return true }
+            if wait(0.25, { body.frame.map { Self.close($0, CGRect(origin: spot, size: home.size)) } ?? false }) { return true }
+            around.note("didn't move off the screen")
             _ = goHome()
             return false
         }
@@ -159,7 +185,7 @@ final class RealWindow {
             // Minimized again on its way, it may have been pulled to the edge before.
             if body.frame.map({ !Self.close($0, place) }) ?? true {
                 body.move(to: place.origin)
-                guard wait(0.1, { body.frame.map { Self.close($0, place) } ?? false }) else { return false }
+                guard wait(0.25, { body.frame.map { Self.close($0, place) } ?? false }) else { return false }
             }
             body.minimize(false)
             return wait(1.4) { body.shown.map { Self.close($0, place) } ?? false } || wait(0.3) { body.isMinimized == false }

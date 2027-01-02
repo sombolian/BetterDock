@@ -18,6 +18,8 @@ enum CardSize {
     /// Between two cards in a taskbar, in shares of an icon. A Dock goes by its icons.
     static let gap = 0.24
     static let radius = 0.22
+    /// What lights up under the pointer, in shares of a free card's side: exactly as behind an icon.
+    static let plate = 0.98 / 0.94, plateRadius = 0.25 / 0.94
     /// As round as an app's icon.
     static let tileRadius = 0.244
     /// Who gets shorter first when there is too little room: those that lose the least by it.

@@ -14,6 +14,7 @@ import SwiftUI
         taskbar()
         styles()
         gauge()
+        plates()
         mouse()
         week()
         words()
@@ -104,6 +105,24 @@ import SwiftUI
         precondition(preferences.shownWidgets == [.live, .activity, .controls])
         let menu = WidgetMenu.styles(preferences).submenu!
         precondition(menu.items.map(\.title) == WidgetStyle.allCases.map(\.title) && menu.items.filter { $0.state == .on }.map(\.title) == [WidgetStyle.glass.title])
+    }
+
+    /// What lights up under the pointer is never smaller than what is on it, and looks as it does behind an icon.
+    static func plates() {
+        let layout = BarLayout(tiles: tiles(4, [.live, .activity, .clock]).map { ($0.id, $0.kind) }, screen: screen, area: area, edge: .bottom, style: .with(.mac), options: .init(widgetStyle: .glass, live: .time))
+        for widget in DockWidget.allCases {
+            for form in [CardForm.wide, .narrow, .tall] {
+                let size = CardSize.size(widget, form, .glass, side: layout.metrics.card), plate = WidgetHost.plate(widget, form, in: CGRect(origin: .zero, size: size))
+                let across = form == .tall ? plate.width : plate.height, along = form == .tall ? plate.height : plate.width
+                precondition(abs(across - layout.metrics.plate) < 0.5, "\(widget) \(form): as high as behind an icon, \(across)")
+                // The biggest thing on any of them is as high as an icon, and the ring is as wide, too.
+                let ring = layout.metrics.card * CardText.picture, content = max(widget == .activity ? ring : 0, form == .tall ? size.height : size.width)
+                precondition(along >= content + 7, "\(widget) \(form) sticks out: \(along) around \(content)")
+            }
+        }
+        let gauge = layout.slot("widget:activity")!.icon, lit = WidgetHost.plate(.activity, .wide, in: gauge)
+        precondition(abs(lit.width - lit.height) < 1.5, "square around the ring: \(lit.size)")
+        for id in ["widget:live", "widget:clock"] { precondition(!lit.intersects(layout.slot(id)!.icon), "and not on its neighbours") }
     }
 
     /// The round gauge: a ring that is as long as the Mac is busy.

@@ -38,8 +38,23 @@ final class WidgetHost: NSView {
 
     override func resizeSubviews(withOldSize oldSize: NSSize) {
         host.frame = bounds
-        veil.frame = bounds
-        veil.layer?.cornerRadius = (look.form == .tall ? bounds.width : bounds.height) * (look.hasTiles ? CardSize.tileRadius : CardSize.radius)
+        let side = look.form == .tall ? bounds.width : bounds.height
+        veil.frame = isFree ? Self.plate(widget, look.form, in: bounds) : bounds
+        veil.layer?.cornerRadius = side * (isFree ? CardSize.plateRadius : look.hasTiles ? CardSize.tileRadius : CardSize.radius)
+        // Behind words that stand free, as behind an icon. A tile covers what is behind it.
+        if isFree != (subviews.first === veil) { addSubview(veil, positioned: isFree ? .below : .above, relativeTo: host) }
+    }
+
+    /// It stands in the bar's glass without a tile of its own.
+    private var isFree: Bool { !look.hasTiles && !look.isFlat }
+
+    /// The plate under the pointer: as high as the one behind an icon, and as far around what
+    /// one sees. That can be wider than the card, which only keeps the neighbours apart.
+    static func plate(_ widget: DockWidget, _ form: CardForm, in bounds: CGRect) -> CGRect {
+        let side = form == .tall ? bounds.width : bounds.height, high = side * (CardSize.plate - 1) / 2, margin = side * (CardSize.plate - CardText.picture) / 2
+        // The ring is a little wider than its card.
+        let along = margin + (widget == .activity ? max(0, side * CardText.picture - (form == .tall ? bounds.height : bounds.width)) / 2 : 0)
+        return form == .tall ? bounds.insetBy(dx: -high, dy: -along) : bounds.insetBy(dx: -along, dy: -high)
     }
 
     /// The size changes at once and only the place is animated: drawing a widget anew in
@@ -94,7 +109,21 @@ final class WidgetHost: NSView {
         // Its keys light up by themselves, and there is nothing else on it.
         let isLit = isLit && widget != .controls && widget != .shortcuts
         let isDark = look.isClear || effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let (gray, opacity): (CGFloat, Float) = isPressed ? (0, 0.22) : isDark ? (1, isLit ? 0.09 : 0) : (0, isLit ? 0.06 : 0)
+        let opacity: Float
+        if isFree {
+            // The same as behind an icon. See `BarView.paintPlate`.
+            opacity = (isLit || isPressed) && widget != .controls && widget != .shortcuts ? 1 : 0
+            if opacity > 0 {
+                let (gray, alpha): (CGFloat, CGFloat) = look.isClear ? (0.45, isPressed ? 0.5 : 0.34) : isDark ? (1, isPressed ? 0.2 : 0.12) : (0, isPressed ? 0.17 : 0.1)
+                layer.backgroundColor = CGColor(gray: gray, alpha: alpha)
+                layer.borderColor = look.isClear ? CGColor(gray: 1, alpha: 0.35) : isDark ? CGColor(gray: 1, alpha: 0.16) : CGColor(gray: 0, alpha: 0.05)
+            }
+            layer.borderWidth = 0.5
+        } else {
+            opacity = isPressed ? 0.22 : isLit ? (isDark ? 0.09 : 0.06) : 0
+            if opacity > 0 { layer.backgroundColor = CGColor(gray: isDark && !isPressed ? 1 : 0, alpha: 1) }
+            layer.borderWidth = 0
+        }
         // Comes at once and leaves softly.
         if opacity < layer.opacity {
             let fade = CABasicAnimation(keyPath: "opacity")
@@ -102,7 +131,6 @@ final class WidgetHost: NSView {
             fade.duration = 0.1
             layer.add(fade, forKey: "shade")
         } else { layer.removeAnimation(forKey: "shade") }
-        if opacity > 0 { layer.backgroundColor = CGColor(gray: gray, alpha: 1) }
         layer.opacity = opacity
     }
 }

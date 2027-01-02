@@ -15,6 +15,7 @@ import AppKit
         turns()
         sideBySide()
         failing()
+        asking()
         try recovering()
         print("Flight tests passed")
     }
@@ -94,7 +95,7 @@ import AppKit
     final class Window: WindowBody {
         let desk: Desk, app: App, home: CGRect
         // The app's side.
-        var place: CGRect, minimized: Bool, isGone = false
+        var place: CGRect, minimized: Bool, isClosed = false
         var minimizeTakes = 0.012, restoreTakes = 0.64, animationTakes = 0.5
         var staysOnScreen = false, answers = true, resizesOnRestore = false, reportsFocus = true
         // What went wrong for the eye.
@@ -113,6 +114,10 @@ import AppKit
         /// The app's next window, large enough to hide this one.
         var next: Window?, isBehind = false, onRaise: () -> Void = {}
         lazy var isAlone: () -> Bool = { [unowned self] in !otherWindows }
+        /// For a moment after it was minimized, one of its answers is wrong. Seen with Chrome.
+        enum Lapse: CaseIterable { case noFrame, elsewhere, notMinimized, noAnswer, seemsGone, noSpot }
+        var lapse: Lapse?, lapseLasts = 0.1, lapseEnds = -1.0
+        private func lapses(_ kind: Lapse) -> Bool { lapse == kind && desk.time < lapseEnds }
 
         init(_ desk: Desk, _ app: App = App(), minimized: Bool, home: CGRect = CGRect(x: 200, y: 120, width: 800, height: 560)) {
             (self.desk, self.app, self.home, self.minimized, place, workspace) = (desk, app, home, minimized, home, Workspace(desk, front: minimized ? Workspace.user : 1))
@@ -120,11 +125,11 @@ import AppKit
             real = RealWindow(self, home: home, around: .init(
                 lane: { [unowned self] in desk.enter(app, $0) }, main: { [unowned self] in desk.after(0, $0) },
                 later: { [unowned self] in desk.after($0, $1) }, now: { [unowned self] in self.desk.time }, pause: { [unowned self] in self.desk.pass($0) },
-                spot: { OffStage.spot(for: $0, dock: CGRect(x: 108, y: 982, width: 1296, height: 73), displays: [Desk.display]) },
+                spot: { [unowned self] in lapses(.noSpot) ? nil : OffStage.spot(for: $0, dock: CGRect(x: 108, y: 982, width: 1296, height: 73), displays: [Desk.display]) },
                 reachable: { OffStage.reachable($0, displays: [Desk.display]) }, remember: { [unowned self] in noted = $0 }))
         }
 
-        var isInSight: Bool { (!minimized || isBack) && !app.isHidden && !isGone && OffStage.isInSight(place, [Desk.display]) }
+        var isInSight: Bool { (!minimized || isBack) && !app.isHidden && !isClosed && OffStage.isInSight(place, [Desk.display]) }
 
         /// Between the end of the animation and the app's own view of it, the app
         /// answers nothing and does everything afterwards.
@@ -132,11 +137,12 @@ import AppKit
         private var requests: [() -> Void] = []
         private func ask(_ request: @escaping () -> Void) { if isBusy { requests.append(request) } else { request() } }
 
-        var frame: CGRect? { answers && !isBusy ? place : nil }
-        var isMinimized: Bool? { answers && !isBusy ? minimized : nil }
+        var frame: CGRect? { answers && !isBusy && !lapses(.noFrame) ? lapses(.elsewhere) ? place.offsetBy(dx: 30, dy: 0) : place : nil }
+        var isMinimized: Bool? { answers && !isBusy && !lapses(.noAnswer) ? minimized && !lapses(.notMinimized) : nil }
         var isAppHidden: Bool? { answers && !isBusy ? app.knowsHidden : nil }
         var isOnScreen: Bool { shown != nil }
-        var shown: CGRect? { (!minimized || isBack) && !app.isHidden && !isGone ? place : nil }
+        var shown: CGRect? { (!minimized || isBack) && !app.isHidden && !isClosed ? place : nil }
+        var isGone: Bool { isClosed || lapses(.seemsGone) }
         func move(to origin: CGPoint) {
             guard answers, !(staysOnScreen && origin.y > 900) else { return }
             ask { [self] in place.origin = origin }
@@ -150,7 +156,7 @@ import AppKit
             let hiddenHalfway = app.isHidden && !app.knowsHidden
             desk.after(on ? (app.isHidden ? minimizeTakes : animationTakes) : restoreTakes) { [self] in
                 guard !hiddenHalfway else { return } // the app was not listening yet
-                if on { minimized = true; isBack = false; return }
+                if on { minimized = true; isBack = false; lapseEnds = desk.time + 0.02 + lapseLasts; return }
                 isBack = true
                 if resizesOnRestore { place.size = CGSize(width: 640, height: 400) }
                 desk.after(0.1) { [self] in
@@ -662,7 +668,7 @@ import AppKit
         // Closed on the way.
         let closed = Window(desk, minimized: true)
         closed.click()
-        desk.after(0.3) { closed.isGone = true }
+        desk.after(0.3) { closed.isClosed = true }
         desk.pass(3)
         precondition(closed.flight == nil && closed.plain.isEmpty)
         // The app stops answering while its window is away: that stays written down.
@@ -671,6 +677,26 @@ import AppKit
         desk.after(0.3) { silent.answers = false }
         desk.pass(8)
         precondition(silent.flight == nil && silent.noted == silent.home && silent.place != silent.home)
+    }
+
+    /// One wrong answer is no reason to leave it to macOS, whose own animation would play.
+    /// The app is asked again, and meanwhile the picture flies on.
+    static func asking() {
+        for lapse in Window.Lapse.allCases {
+            // A window that is gone for longer really is.
+            for (lasts, second) in [(0.03, 0.08), (0.03, 0.1), (0.1, 0.09), (0.1, 0.14), (0.25, 0.1), (0.25, 0.2), (0.25, 0.3)] where lapse != .seemsGone || lasts < 0.05 {
+                // Minimized, and clicked again on the way.
+                let desk = Desk(), window = Window(desk, minimized: false)
+                window.app.hideTakes = 0.01
+                (window.lapse, window.lapseLasts) = (lapse, lasts)
+                window.click()
+                desk.after(second) { window.click() }
+                desk.pass(5)
+                window.check(isMinimized: false, "\(lapse) for \(lasts), clicked after \(second)")
+                window.checkSight("\(lapse) for \(lasts), clicked after \(second)")
+                precondition(window.plain.isEmpty, "\(lapse) for \(lasts), clicked after \(second): macOS did it")
+            }
+        }
     }
 
     static func places() {
